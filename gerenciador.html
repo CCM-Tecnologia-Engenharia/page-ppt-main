@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="public/favicon.ico">
+<title>Gerenciador de Apresentações</title>
+<style>
+:root{--ink:#0C1921;--blue:#204294;--cyan:#00B0EA;--white:#FFF;--ink300:#9BA4AB;
+ --soft:#E8EDF7;--b50:#F4F6FB;--rbg:#F0F1F4;--rline:#D8DBE3;
+ --font:'Gotham','Helvetica Neue',Arial,sans-serif;--sbw:280px;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--rbg);color:var(--ink);line-height:1.6;
+ -webkit-font-smoothing:antialiased;display:flex;min-height:100vh;}
+
+/* ---------- sidebar ---------- */
+.side{width:var(--sbw);background:var(--ink);color:#fff;display:flex;flex-direction:column;
+ position:fixed;top:0;bottom:0;left:0;z-index:20;height:100vh;overflow:hidden;}
+.side h1{font-size:15px;font-weight:900;letter-spacing:-.01em;padding:24px 22px 4px;}
+.side .side-logo{display:block;padding:24px 22px 0;line-height:0;cursor:pointer;}
+.side .side-logo img{max-height:30px;max-width:170px;width:auto;height:auto;transition:opacity .15s;}
+.side .side-logo:hover img{opacity:.75;}
+.side .side-logo:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;}
+.side .side-logo + h1{padding-top:14px;}
+.side .sub{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+ font-weight:700;padding:0 22px 18px;border-bottom:1px solid rgba(255,255,255,.1);}
+.steps{flex:1;overflow-y:auto;padding:14px 0;}
+.step{display:flex;gap:12px;padding:11px 22px;cursor:pointer;border-left:2px solid transparent;
+ transition:.15s;align-items:flex-start;}
+.step:hover{background:rgba(255,255,255,.05);}
+.step.on{border-left-color:var(--cyan);background:rgba(0,176,234,.08);}
+.step .n{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);
+ font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.step.on .n{background:var(--cyan);color:var(--ink);}
+.step.done .n{background:#1B8A3A;color:#fff;}
+/* passo ainda indisponível: continua visível, para o usuário saber que existe,
+   mas sem o hover que promete navegação */
+.step.off{opacity:.42;cursor:not-allowed;}
+.step.off:hover{background:transparent;}
+.step .tx b{display:block;font-size:12px;font-weight:700;}
+.step .tx span{font-size:10.5px;color:var(--ink300);}
+.side .foot{padding:14px 22px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;
+ color:#5E6B75;border-top:1px solid rgba(255,255,255,.1);}
+
+/* ---------- conteúdo ---------- */
+.main{flex:1;margin-left:var(--sbw);padding:36px 44px 80px;max-width:1100px;}
+.panel{display:none;}
+.panel.on{display:block;}
+.eyebrow{font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+ color:var(--cyan);margin-bottom:8px;}
+h2{font-size:26px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:6px;}
+.lead{font-size:14px;font-weight:300;color:#3F4E59;max-width:720px;margin-bottom:26px;}
+
+.card{background:#fff;border:1px solid var(--rline);padding:26px 28px;margin-bottom:20px;}
+.card h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+ color:var(--blue);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--rline);}
+
+/* dropzone */
+.drop{border:2px dashed var(--rline);background:var(--b50);padding:44px 28px;text-align:center;
+ cursor:pointer;transition:.15s;}
+.drop:hover,.drop.over{border-color:var(--cyan);background:#EDF7FD;}
+.drop .ic{font-size:30px;color:var(--cyan);font-weight:900;}
+.drop b{display:block;font-size:14px;margin-top:10px;}
+.drop span{font-size:12px;color:#6B7680;}
+
+/* lista de cenários */
+.cen{border:1px solid var(--rline);background:#fff;margin-top:14px;}
+.cen-hd{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--b50);
+ border-bottom:1px solid var(--rline);}
+.cen-hd .idx{width:26px;height:26px;background:var(--blue);color:#fff;font-size:11px;font-weight:900;
+ display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.cen-hd input{flex:1;border:1px solid transparent;background:transparent;font-family:var(--font);
+ font-size:14px;font-weight:700;color:var(--ink);padding:5px 8px;}
+.cen-hd input:hover{border-color:var(--rline);background:#fff;}
+.cen-hd input:focus{outline:none;border-color:var(--cyan);background:#fff;}
+.cen-bd{padding:16px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;}
+.st{border-left:3px solid var(--cyan);padding-left:12px;}
+.st .v{font-size:21px;font-weight:900;color:var(--blue);line-height:1.1;}
+.st .l{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink300);}
+.cen-ft{padding:12px 18px;border-top:1px solid var(--rline);display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.cen-ft input[type=text]{flex:1;min-width:240px;border:1px solid var(--rline);padding:8px 11px;
+ font-family:var(--font);font-size:12px;color:#3F4E59;}
+.cen-ft input[type=text]:focus{outline:none;border-color:var(--cyan);}
+
+/* bloco de arquitetura dentro do card do cenário */
+.cen-arq{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--rline);
+ background:var(--b50);flex-wrap:wrap;}
+.cen-arq .arq-tx{flex:1;min-width:220px;}
+.cen-arq label{margin-bottom:2px;}
+.arq-ok{font-size:12px;color:#1B6B33;font-weight:700;}
+.arq-no{font-size:11.5px;color:#6B7680;}
+.arq-thumb{height:44px;width:auto;max-width:120px;object-fit:contain;background:#fff;
+ border:1px solid var(--rline);padding:3px;}
+.arq-tit{flex-basis:100%;border:1px solid var(--rline);padding:8px 11px;
+ font-family:var(--font);font-size:12px;color:#3F4E59;}
+.arq-tit:focus{outline:none;border-color:var(--cyan);}
+
+/* apresentações salvas — cada item é um cartão clicável inteiro, para que a
+   ação principal (carregar) não dependa de acertar um link pequeno */
+.sv{display:flex;align-items:center;gap:14px;padding:13px 16px;background:#fff;
+ border:1px solid var(--rline);margin-top:10px;cursor:pointer;transition:.15s;}
+.sv:first-child{margin-top:0;}
+.sv:hover{border-color:var(--cyan);background:#F7FCFE;box-shadow:0 1px 6px rgba(0,176,234,.12);}
+.sv:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+.sv-ic{width:32px;height:32px;flex-shrink:0;background:var(--soft);color:var(--blue);
+ display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;line-height:1;}
+.sv:hover .sv-ic{background:var(--cyan);color:#fff;}
+.sv-tx{flex:1;min-width:0;}
+.sv-tx b{display:block;font-size:13.5px;font-weight:700;color:var(--ink);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sv-tx span{display:block;font-size:11px;color:#6B7680;}
+/* o "botão" de carregar é visual: quem recebe o clique é o cartão */
+.sv-go{flex-shrink:0;pointer-events:none;opacity:.85;}
+.sv:hover .sv-go{opacity:1;}
+.sv-x{flex-shrink:0;width:26px;height:26px;border:none;background:transparent;cursor:pointer;
+ font-family:var(--font);font-size:17px;line-height:1;color:var(--ink300);transition:.15s;}
+.sv-x:hover{background:#F8D7DA;color:#A01722;}
+
+/* confirmação dentro da página — o confirm() do navegador mostra a URL crua
+   e ignora o desenho da aplicação. z-index acima da sidebar (20). */
+.mod{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+ background:rgba(12,25,33,.55);padding:20px;}
+.mod.on{display:flex;}
+.mod-bx{background:#fff;border:1px solid var(--rline);max-width:440px;width:100%;
+ box-shadow:0 10px 40px rgba(12,25,33,.25);}
+.mod-hd{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+ color:var(--blue);padding:20px 24px 12px;border-bottom:1px solid var(--rline);}
+.mod-bd{padding:20px 24px;font-size:13px;color:#3F4E59;}
+.mod-bd b{color:var(--ink);}
+.mod-bd .warn{display:block;margin-top:10px;font-size:11.5px;color:#A01722;}
+.mod-ft{padding:14px 24px 20px;display:flex;gap:10px;justify-content:flex-end;}
+.btn.dg{background:#C0392B;color:#fff;}
+.btn.dg:hover{background:#A01722;}
+
+/* formulário */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+label{display:block;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+ color:var(--ink300);margin-bottom:5px;}
+input[type=text],input[type=date],textarea,select{width:100%;border:1px solid var(--rline);
+ padding:10px 12px;font-family:var(--font);font-size:13px;color:var(--ink);background:#fff;}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--cyan);}
+textarea{resize:vertical;min-height:74px;font-weight:300;line-height:1.5;}
+.fld{margin-bottom:16px;}
+
+/* checklist de seções */
+.secs{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;}
+.secs label{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:400;
+ text-transform:none;letter-spacing:0;color:#3F4E59;padding:7px 0;cursor:pointer;
+ border-bottom:1px solid var(--rline);margin:0;}
+.secs input{width:15px;height:15px;accent-color:var(--cyan);cursor:pointer;}
+.secs .sep{grid-column:1/-1;margin:16px 0 4px;padding-bottom:6px;font-size:10px;font-weight:900;
+ letter-spacing:.14em;text-transform:uppercase;color:var(--blue);border-bottom:2px solid var(--cyan);
+ display:flex;align-items:center;gap:8px;}
+.secs .sep .tip{font-weight:400;letter-spacing:0;text-transform:none;font-size:10.5px;color:#6B7680;}
+.secs .sep .sep-bt{margin-left:auto;display:flex;gap:10px;}
+.secs .sep .lnk{background:none;border:none;padding:0;cursor:pointer;font-family:var(--font);
+ font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);}
+.secs .sep .lnk:hover{color:var(--blue);text-decoration:underline;}
+.secs label .cond{margin-left:auto;font-size:10px;font-weight:400;color:#8A929C;font-style:italic;}
+#cardAmb.travado .secs label,#cardAmb.travado .lnk,#cardAmb.travado .bar .btn{opacity:.45;cursor:not-allowed;}
+#cardAmb.travado .secs input{cursor:not-allowed;}
+#cardAmb.travado .lnk:hover{color:var(--cyan);text-decoration:none;}
+#cardAmb.travado .bar .btn:hover{background:transparent;border-color:var(--rline);}
+
+/* botões */
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--blue);color:#fff;border:none;
+ padding:12px 22px;font-family:var(--font);font-size:12px;font-weight:700;letter-spacing:.06em;
+ text-transform:uppercase;cursor:pointer;transition:.15s;text-decoration:none;}
+.btn:hover{background:#12306e;}
+.btn.cy{background:var(--cyan);color:var(--ink);}
+.btn.cy:hover{background:#0096c7;}
+.btn.gh{background:transparent;color:var(--blue);border:1px solid var(--rline);}
+.btn.gh:hover{background:var(--b50);border-color:var(--blue);}
+.btn.sm{padding:7px 13px;font-size:10.5px;}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.bar{display:flex;gap:12px;margin-top:26px;align-items:center;flex-wrap:wrap;}
+
+.msg{padding:12px 16px;font-size:12.5px;margin-bottom:18px;border-left:3px solid;}
+.msg.ok{background:#D4EDDA;color:#1B6B33;border-color:#1B8A3A;}
+.msg.er{background:#F8D7DA;color:#A01722;border-color:#C0392B;}
+.msg.in{background:#E3EDF9;color:#204294;border-color:var(--blue);}
+.hint{font-size:11.5px;color:#6B7680;margin-top:8px;}
+.empty{padding:30px;text-align:center;color:var(--ink300);font-size:13px;}
+.tblmini{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:10px;}
+.tblmini th{background:var(--blue);color:#fff;font-size:9.5px;text-transform:uppercase;
+ letter-spacing:.05em;padding:7px 9px;text-align:left;font-weight:700;}
+.tblmini td{padding:6px 9px;border-bottom:1px solid var(--rline);}
+.tblmini tr:nth-child(even) td{background:var(--b50);}
+.pill{display:inline-block;font-size:9.5px;font-weight:700;padding:2px 8px;text-transform:uppercase;
+ letter-spacing:.04em;background:#E8EDF7;color:var(--blue);}
+iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
+@media(max-width:900px){body{display:block;}.side{position:static;width:100%;}
+ .main{margin-left:0;padding:24px 20px 60px;}.grid2,.secs{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <a href="./" class="side-logo" id="sideLogo" title="Recarregar a página" aria-label="Recarregar a página"
+     onclick="location.reload(); return false;"><img alt="CCM Tecnologia" style="display:none;"></a>
+  <h1>Gerenciador de Apresentações</h1>
+  <div class="sub">CCM Tecnologia</div>
+  <div class="steps" id="steps">
+    <div class="step on" data-p="1"><span class="n">1</span><span class="tx"><b>Importar cenários</b><span>Arquivos JSON do dimensionamento</span></span></div>
+    <div class="step" data-p="2"><span class="n">2</span><span class="tx"><b>Dados do cliente</b><span>Nome, data e textos da capa</span></span></div>
+    <div class="step" data-p="3"><span class="n">3</span><span class="tx"><b>Seções da apresentação</b><span>O que entra no deck final</span></span></div>
+    <div class="step" data-p="4"><span class="n">4</span><span class="tx"><b>Gerar e exportar</b><span>Pré-visualizar e baixar o HTML</span></span></div>
+  </div>
+  <div class="foot">Engenharia CCM | 2026</div>
+</aside>
+
+<main class="main">
+  <div id="alerta"></div>
+
+  <!-- ======== 1. IMPORTAR ======== -->
+  <section class="panel on" data-p="1">
+    <div class="eyebrow">Passo 1</div>
+    <h2>Importar cenários</h2>
+    <p class="lead">Carregue um ou mais arquivos JSON de dimensionamento.</p>
+
+    <div class="card" id="cardSalvas">
+      <h3>Apresentações salvas <span id="qtdSalvas" class="pill">0</span></h3>
+      <div id="listaSalvas"><div class="empty">Nenhuma apresentação salva ainda.</div></div>
+      <p class="hint">Para um cliente novo, importe o dimensionamento abaixo.</p>
+    </div>
+
+    <div class="card">
+      <h3>Importar dimensionamento</h3>
+      <div class="drop" id="drop">
+        <div class="ic">+</div>
+        <b>Arraste os arquivos aqui ou clique para selecionar</b>
+        <span>Aceita múltiplos arquivos .json — um por cenário</span>
+      </div>
+      <input type="file" id="file" accept=".json,application/json" multiple hidden>
+      <p class="hint">Ao gerar a apresentação, ela é salva automaticamente com o nome do cliente e passa a aparecer na lista acima.</p>
+    </div>
+
+    <div class="card">
+      <h3>Cenários carregados <span id="qtd" class="pill">0</span></h3>
+      <div id="lista"><div class="empty">Nenhum cenário importado ainda.</div></div>
+    </div>
+
+    <div class="bar">
+      <button class="btn" id="b1">Continuar &rarr;</button>
+    </div>
+  </section>
+
+  <!-- ======== 2. CLIENTE ======== -->
+  <section class="panel" data-p="2">
+    <div class="eyebrow">Passo 2</div>
+    <h2>Dados do cliente</h2>
+    <p class="lead">Estes campos alimentam a capa, os rodapés e os títulos de seção da apresentação.</p>
+
+    <div class="card">
+      <h3>Identificação</h3>
+      <div class="grid2">
+        <div class="fld"><label>Nome do cliente</label>
+          <input type="text" id="f_cliente" placeholder="Ex.: Grupo Nicola"></div>
+        <div class="fld"><label>Data da apresentação</label>
+          <input type="text" id="f_data" placeholder="dd/mm/aaaa">
+          <p class="hint">Preenchida com a data de hoje — altere se a apresentação for em outro dia.</p></div>
+      </div>
+      <div class="fld"><label>Subtítulo da capa</label>
+        <textarea id="f_sub" placeholder="Preenchido automaticamente se deixado em branco"></textarea></div>
+      <div class="fld" style="margin-bottom:0;"><label>Texto de abertura da seção do ambiente</label>
+        <textarea id="f_amb" placeholder="Preenchido automaticamente se deixado em branco"></textarea></div>
+    </div>
+
+    <div class="card">
+      <h3>Cenário recomendado</h3>
+      <div class="fld" style="margin-bottom:0;">
+        <label>Destacado no comparativo</label>
+        <select id="f_rec"><option value="-1">Nenhum</option></select>
+        <p class="hint">O cenário escolhido recebe o selo "Recomendado" e destaque em ciano no slide comparativo.</p>
+      </div>
+    </div>
+
+    <div class="bar">
+      <button class="btn gh" data-go="1">&larr; Voltar</button>
+      <button class="btn" id="b2">Continuar &rarr;</button>
+    </div>
+  </section>
+
+  <!-- ======== 3. SEÇÕES ======== -->
+  <section class="panel" data-p="3">
+    <div class="eyebrow">Passo 3</div>
+    <h2>Seções da apresentação</h2>
+    <p class="lead">A apresentação sempre abre pela seção institucional da OCI. Desmarque o que não for usar nesta reunião — a ordem é a mesma da lista.</p>
+
+    <div class="card">
+      <h3>01 · Cloud — Oracle Cloud Infrastructure</h3>
+      <div class="secs" id="secsOCI"></div>
+      <div class="bar" style="margin-top:16px;">
+        <button class="btn gh sm" data-all="1">Marcar todas</button>
+        <button class="btn gh sm" data-all="0">Desmarcar todas</button>
+        <span id="contSecs" class="hint" style="margin:0 0 0 auto;"></span>
+      </div>
+    </div>
+
+    <div class="card" id="cardAmb">
+      <h3>02 · Ambiente do cliente</h3>
+      <p class="hint" id="ambNota" style="display:none;">Nenhum cenário importado no passo 1 — a seção do ambiente do cliente não entra na apresentação.</p>
+      <div class="secs">
+        <div class="sep">Abertura da seção
+          <span class="sep-bt">
+            <button type="button" class="lnk" data-amball="1" data-amb="abertura">todas</button>
+            <button type="button" class="lnk" data-amball="0" data-amb="abertura">nenhuma</button>
+          </span></div>
+        <label><input type="checkbox" class="amb" data-amb="abertura" checked id="c_comp"> Comparativo entre os cenários<span class="cond" id="c_comp_nota"></span></label>
+
+        <div class="sep">Por cenário importado<span class="tip">— repetido para cada JSON do passo 1</span>
+          <span class="sep-bt">
+            <button type="button" class="lnk" data-amball="1" data-amb="cenario">todas</button>
+            <button type="button" class="lnk" data-amball="0" data-amb="cenario">nenhuma</button>
+          </span></div>
+        <label><input type="checkbox" class="amb" data-amb="cenario" checked id="c_arq"> Arquitetura</label>
+        <label><input type="checkbox" class="amb" data-amb="cenario" checked id="c_fluxo"> Fluxo de acesso</label>
+        <label><input type="checkbox" class="amb" data-amb="cenario" checked id="c_visao"> Visão geral</label>
+        <label><input type="checkbox" class="amb" data-amb="cenario" checked id="c_inv"> Hosts por função</label>
+        <label><input type="checkbox" class="amb" data-amb="cenario" checked id="c_det"> Hosts detalhados</label>
+
+        <div class="sep">Encerramento
+          <span class="sep-bt">
+            <button type="button" class="lnk" data-amball="1" data-amb="fim">todas</button>
+            <button type="button" class="lnk" data-amball="0" data-amb="fim">nenhuma</button>
+          </span></div>
+        <label><input type="checkbox" class="amb" data-amb="fim" checked id="c_impl"> Serviços de implantação inclusos</label>
+      </div>
+      <div class="bar" style="margin-top:16px;">
+        <button class="btn gh sm" data-amball="1" data-amb="*">Marcar todas</button>
+        <button class="btn gh sm" data-amball="0" data-amb="*">Desmarcar todas</button>
+        <span id="contAmb" class="hint" style="margin:0 0 0 auto;"></span>
+      </div>
+    </div>
+
+    <div class="bar">
+      <button class="btn gh" data-go="2">&larr; Voltar</button>
+      <button class="btn" id="b3">Gerar apresentação &rarr;</button>
+    </div>
+  </section>
+
+  <!-- ======== 4. EXPORTAR ======== -->
+  <section class="panel" data-p="4">
+    <div class="eyebrow">Passo 4</div>
+    <h2>Gerar e exportar</h2>
+    <p class="lead">Pré-visualização do deck final. O arquivo baixado é autocontido — abre em qualquer navegador, sem dependências.</p>
+
+    <div class="card">
+      <h3>Resumo</h3>
+      <div id="resumo"></div>
+    </div>
+
+    <div class="bar" style="margin-top:0;margin-bottom:20px;">
+      <button class="btn cy" id="bDown">&darr; Baixar HTML</button>
+      <button class="btn gh" id="bOpen">Abrir em nova aba</button>
+      <button class="btn gh" id="bRe">Regerar</button>
+      <button class="btn gh" data-go="3">&larr; Voltar</button>
+    </div>
+
+    <div class="card">
+      <h3>Pré-visualização</h3>
+      <iframe id="prev" title="Pré-visualização"></iframe>
+    </div>
+  </section>
+</main>
+
+<!-- confirmação de exclusão; o texto é preenchido ao abrir -->
+<div class="mod" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTit">
+  <div class="mod-bx">
+    <div class="mod-hd" id="modalTit">Excluir apresentação</div>
+    <div class="mod-bd" id="modalTx"></div>
+    <div class="mod-ft">
+      <button type="button" class="btn gh sm" id="modalNao">Cancelar</button>
+      <button type="button" class="btn dg sm" id="modalSim">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/parser.js"></script>
+<script src="assets/builder.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+
+  var TPL = null;          // template.json
+  var CENARIOS = [];       // cenários importados e parseados
+  var HTML = '';           // deck gerado
+
+  var SEC_LABEL = {
+    s_cloud_arch: 'Cloud Architecture',
+    s_oci: 'O que é a Oracle Cloud Infrastructure',
+    s_regioes: 'Regiões OCI no Brasil',
+    s_plataformas: 'Plataformas suportadas',
+    s_multicloud: 'Multi Cloud',
+    s_burst: 'Instâncias burstable (12,5% e 50%)',
+    s_fault: 'Fault Domains & Regiões — arquitetura',
+    s_fault_dur: 'Storage replicado automaticamente',
+    s_fsdr: 'Full Stack Disaster Recovery (FSDR)',
+    s_crr: 'Cross Region Replication',
+    s_cloudadvisor: 'Cloud Advisor',
+    s_compliance: 'Compliance na Oracle Cloud',
+    s_cloudguard: 'Cloud Guard',
+    s_ai: 'OCI — A infraestrutura escolhida para IA',
+    s_gpu: 'GPU na OCI — shapes NVIDIA A10',
+    s_oke: 'OKE — Kubernetes gerenciado na OCI',
+    s_oke_tipos: 'OKE — tipo de cluster e modo de escala',
+    s_devops: 'DevOps — do código ao cluster OKE',
+    s_ccm_exp: 'CCM — Expertise em OCI',
+    s_dblic: 'Oracle Database — licenciamento',
+    s_dbhost: 'Hospedagem em provedor de terceiros',
+    s_dr_pdb: 'DR — Refreshable PDB (Standard Edition)',
+    s_dr_dg: 'DR — Data Guard (Enterprise Edition)',
+    s_mig_paas: 'Migração do banco Oracle — IaaS para PaaS',
+    s_sqllic: 'SQL Server — licenciamento SPLA',
+    s_sqlao: 'SQL Server Always On (replicação síncrona)',
+    s_sqlls: 'SQL Server Log Shipping (envio de log)',
+    s_mysql: 'MySQL HeatWave — banco gerenciado e analytics',
+    s_postgres: 'PostgreSQL gerenciado na OCI',
+    s_baremetal: 'Bare Metal — o servidor físico inteiro, dedicado',
+    s_fortilic: 'FortiGate — bundles de licença FortiGuard'
+  };
+
+  function aviso(txt, tipo) {
+    $('#alerta').innerHTML = '<div class="msg ' + (tipo || 'in') + '">' + txt + '</div>';
+    if (tipo === 'ok') setTimeout(function () { $('#alerta').innerHTML = ''; }, 4000);
+  }
+
+  /* ---------- navegação entre passos ---------- */
+  /* O passo 4 só existe depois que o deck é montado: sem isso, a tela abre com
+     resumo em branco e pré-visualização vazia. O bloqueio vale para a barra
+     lateral; quem chega lá é a própria geração, que chama ir(4) direto. */
+  function passo4Liberado() { return !!HTML; }
+
+  function atualizarPassos() {
+    $$('.step').forEach(function (x) {
+      if (x.dataset.p !== '4') return;
+      x.classList.toggle('off', !passo4Liberado());
+    });
+  }
+
+  function ir(p) {
+    /* Passo travado simplesmente não navega: o item esmaecido já diz que não
+       está disponível, e um aviso a cada clique seria ruído. */
+    if (Number(p) === 4 && !passo4Liberado()) return;
+    $$('.panel').forEach(function (x) { x.classList.toggle('on', x.dataset.p === String(p)); });
+    $$('.step').forEach(function (x) {
+      x.classList.toggle('on', x.dataset.p === String(p));
+      x.classList.toggle('done', Number(x.dataset.p) < p);
+    });
+    atualizarPassos();
+    window.scrollTo(0, 0);
+  }
+  $$('.step').forEach(function (s) { s.onclick = function () { ir(Number(s.dataset.p)); }; });
+  $$('[data-go]').forEach(function (b) { b.onclick = function () { ir(Number(b.dataset.go)); }; });
+
+  /* ---------- carrega o template ---------- */
+  fetch('assets/template.json')
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (j) {
+      TPL = j;
+      /* a logo da sidebar vem do próprio template (data URI) */
+      if (j.logo) {
+        var lg = $('#sideLogo img');
+        lg.src = j.logo;
+        lg.style.display = '';
+      }
+      montarSecoes();
+      atualizarComparativo();
+      listarSalvas();
+      atualizarPassos();
+    })
+    .catch(function () {
+      aviso('Não foi possível carregar <b>assets/template.json</b>. Abra esta página por um servidor local ' +
+            '(ex.: <code>python -m http.server</code>) — o navegador bloqueia leitura de arquivos via <code>file://</code>.', 'er');
+    });
+
+  /* Seções que só fazem sentido quando o dimensionamento traz o recurso.
+     Ficam desmarcadas e bloqueadas até que algum cenário importado o contenha. */
+  var SEC_AUTO = {
+    s_dblic:    'db',
+    s_dbhost:   'db',
+    /* DR do banco: não basta haver banco Oracle — cada slide só é marcado
+       quando o sizing contrata aquela contingência (Refresh PDB ou Data Guard). */
+    s_dr_pdb:   'drpdb',
+    s_dr_dg:    'drdg',
+    /* Continuidade entre regiões: seguem o que o sizing marca — réplicas
+       -STANDBY / FSDR e discos com Cross Region Replication. O FSDR usa a
+       replicação dos discos, então havendo FSDR as duas entram. */
+    s_burst:    'burst',
+    s_fsdr:     'fsdr',
+    s_crr:      'crr',
+    s_oke:      'oke',
+    s_oke_tipos:'oke',
+    /* DevOps: linha SERVICOS "DevOps" no sizing (lida pelo parser em c.devops) */
+    s_devops:   'devops',
+    s_gpu:     'gpu',
+    s_sqllic:   'sql',
+    /* Always On e Log Shipping são contingência: seguem o que o sizing marca
+       no host, e não a simples presença de SQL Server no ambiente. */
+    s_sqlao:    'sqlao',
+    s_sqlls:    'sqlls',
+    /* MySQL HeatWave: DB System na linha SERVICOS (lido pelo parser em c.mysql) */
+    s_mysql:    'mysql',
+    /* PostgreSQL: DB System na linha SERVICOS (lido pelo parser em c.postgres) */
+    s_postgres: 'postgres',
+    /* Bare Metal: algum host com shape "BM." (lido pelo parser em h.bareMetal) */
+    s_baremetal: 'baremetal',
+    s_fortilic: 'forti'
+  };
+
+  /* Categorias da seção 01. Cada bloco vira um grupo na tela, com os seus
+     próprios botões de marcar/desmarcar. Seções que não constem aqui caem
+     em "Outros", para nada sumir da lista se o template ganhar itens novos. */
+  var SEC_CATS = [
+    { id: 'plataforma', nome: 'A plataforma',
+      dica: 'burstable marcada conforme o dimensionamento',
+      itens: ['s_cloud_arch', 's_oci', 's_regioes', 's_plataformas', 's_multicloud', 's_burst'] },
+    { id: 'resiliencia', nome: 'Resiliência e disponibilidade',
+      dica: 'FSDR e replicação marcadas conforme o dimensionamento',
+      itens: ['s_fault', 's_fault_dur', 's_fsdr', 's_crr'] },
+    { id: 'governanca', nome: 'Governança e segurança',
+      itens: ['s_cloudadvisor', 's_compliance', 's_cloudguard'] },
+    { id: 'workloads', nome: 'Workloads especializados',
+      dica: 'marcadas conforme o dimensionamento',
+      itens: ['s_ai', 's_gpu', 's_oke', 's_oke_tipos', 's_devops'] },
+    { id: 'baremetal', nome: 'Bare Metal',
+      dica: 'marcada quando o sizing traz shape BM.',
+      itens: ['s_baremetal'] },
+    { id: 'banco', nome: 'Banco de dados Oracle',
+      dica: 'marcadas quando houver banco Oracle no dimensionamento',
+      itens: ['s_dblic', 's_dbhost', 's_dr_pdb', 's_dr_dg'] },
+    { id: 'migpaas', nome: 'Migração de banco IaaS para PaaS',
+      dica: 'entra apenas se marcada manualmente',
+      itens: ['s_mig_paas'] },
+    { id: 'sql', nome: 'Banco de dados SQL Server',
+      dica: 'marcadas quando houver SQL Server no dimensionamento',
+      itens: ['s_sqllic', 's_sqlao', 's_sqlls'] },
+    { id: 'mysql', nome: 'Banco de dados MySQL',
+      dica: 'marcada quando houver MySQL HeatWave no dimensionamento',
+      itens: ['s_mysql'] },
+    { id: 'postgres', nome: 'Banco de dados PostgreSQL',
+      dica: 'marcada quando houver PostgreSQL no dimensionamento',
+      itens: ['s_postgres'] },
+    { id: 'fortinet', nome: 'Firewall Fortinet',
+      dica: 'marcada quando o sizing traz licença FortiGate',
+      itens: ['s_fortilic'] },
+    { id: 'ccm', nome: 'CCM Tecnologia', itens: ['s_ccm_exp'] }
+  ];
+
+  /* O comparativo só existe havendo o que comparar: com menos de dois
+     cenários a caixa é desmarcada sozinha. Continua clicável — e, uma vez que
+     o usuário mexa nela, a escolha dele passa a mandar. */
+  function atualizarComparativo() {
+    var cmp = $('#c_comp'), doisOuMais = CENARIOS.length > 1;
+    if (cmp.dataset.manual !== '1') cmp.checked = doisOuMais;
+    $('#c_comp_nota').textContent = doisOuMais ? '' : 'a partir de 2 cenários';
+    travarAmbiente();
+    contarSecoes();
+  }
+
+  /* Sem JSON importado a seção 02 não entra no deck: as caixas ficam
+     desmarcadas e travadas. A marcação anterior é guardada e volta quando
+     algum cenário for importado. */
+  function travarAmbiente() {
+    var sem = !CENARIOS.length, card = $('#cardAmb');
+    $$('.amb').forEach(function (c) {
+      if (sem) {
+        if (!c.disabled) c.dataset.prev = c.checked ? '1' : '0';
+        c.checked = false;
+        c.disabled = true;
+      } else if (!sem && c.disabled) {
+        c.disabled = false;
+        c.checked = c.dataset.prev !== '0';
+        if (c.id === 'c_comp' && c.dataset.manual !== '1') c.checked = CENARIOS.length > 1;
+      }
+    });
+    $$('[data-amball]').forEach(function (b) { b.disabled = sem; });
+    card.classList.toggle('travado', sem);
+    $('#ambNota').style.display = sem ? '' : 'none';
+  }
+
+  /* Seções que só entram por escolha explícita: começam desmarcadas, o
+     dimensionamento nunca as marca e o "marcar todas" geral passa por cima
+     delas. A migração IaaS → PaaS é um serviço a ser vendido, não algo que a
+     simples presença de banco Oracle no sizing justifique apresentar. */
+  var SEC_MANUAL = { s_mig_paas: true };
+
+  function montarSecoes() {
+    var usados = {}, out = [];
+    var caixa = function (id) {
+      usados[id] = true;
+      var auto = SEC_AUTO[id], manual = SEC_MANUAL[id];
+      return '<label><input type="checkbox" class="oci' + (auto ? ' auto' : '') +
+        '" value="' + id + '"' + (auto ? ' data-auto="' + auto + '"' : '') +
+        (manual ? ' data-somente-manual="1"' : ' checked') + '> ' +
+        (SEC_LABEL[id] || id) + '</label>';
+    };
+    SEC_CATS.forEach(function (cat) {
+      /* respeita a ordem do template dentro de cada categoria */
+      var ids = TPL.order.filter(function (id) {
+        return cat.itens.indexOf(id) !== -1 && TPL.sections[id];
+      });
+      if (!ids.length) return;
+      out.push('<div class="sep" data-cat="' + cat.id + '">' + cat.nome +
+        (cat.dica ? '<span class="tip">— ' + cat.dica + '</span>' : '') +
+        '<span class="sep-bt">' +
+          '<button type="button" class="lnk" data-catall="1" data-cat="' + cat.id + '">todas</button>' +
+          '<button type="button" class="lnk" data-catall="0" data-cat="' + cat.id + '">nenhuma</button>' +
+        '</span></div>');
+      ids.forEach(function (id) { out.push(caixa(id)); });
+    });
+    var sobra = TPL.order.filter(function (id) { return !usados[id] && TPL.sections[id]; });
+    if (sobra.length) {
+      out.push('<div class="sep" data-cat="outros">Outros</div>');
+      sobra.forEach(function (id) { out.push(caixa(id)); });
+    }
+    $('#secsOCI').innerHTML = out.join('');
+    ligarBotoesCategoria();
+    atualizarSecoesAuto();
+  }
+
+  /* Os botões por categoria agem apenas nas caixas daquele bloco — e nunca
+     nas bloqueadas, que dependem do dimensionamento. */
+  function ligarBotoesCategoria() {
+    $$('[data-catall]').forEach(function (b) {
+      b.onclick = function () {
+        var cat = SEC_CATS.filter(function (c) { return c.id === b.dataset.cat; })[0];
+        if (!cat) return;
+        marcarLote($$('.oci').filter(function (c) {
+          return cat.itens.indexOf(c.value) !== -1;
+        }), b.dataset.catall === '1');
+      };
+    });
+  }
+
+  /* Banco Oracle no dimensionamento. O host PaaS normalmente vem na lista
+     `data`, mas há sizings em que o banco só aparece em `oracle_paas_data`.
+     Nesse bloco, db_version/db_licence vêm preenchidos por padrão mesmo sem
+     banco contratado — o que confirma a contratação é OCPU ou RAM > 0. */
+  function temOraclePaaS() {
+    return CENARIOS.some(function (c) {
+      if (c.hosts.some(function (h) { return h.tipo === 'OraclePAAS'; })) return true;
+      var pd = (c.bruto || {}).oracle_paas_data || {};
+      return Number(pd.ocpu) > 0 || Number(pd.ram) > 0;
+    });
+  }
+
+  /* Contingência do banco Oracle: Refresh PDB (Standard) ou Data Guard
+     (Enterprise). O parser lê a flag de cada host PaaS; sem host detalhado,
+     vale o que oracle_paas_data marca — desde que o banco esteja contratado. */
+  function temContingenciaOracle(flagHost, chavePaas) {
+    return CENARIOS.some(function (c) {
+      if (c.hosts.some(function (h) { return h.tipo === 'OraclePAAS' && h[flagHost]; })) return true;
+      var pd = (c.bruto || {}).oracle_paas_data || {};
+      return (Number(pd.ocpu) > 0 || Number(pd.ram) > 0) &&
+             /^(sim|yes|true|1)$/i.test(String(pd[chavePaas] || ''));
+    });
+  }
+
+  /* SQL Server no dimensionamento. Mesma regra do banco Oracle: o host vem
+     como BDSQL na lista `data`, ou apenas dimensionado em `bd_sql_data` — onde
+     sql_version/sql_licence vêm preenchidos por padrão mesmo sem banco
+     contratado, e o que confirma a contratação é OCPU ou RAM > 0. */
+  function temSQLServer() {
+    return CENARIOS.some(function (c) {
+      if (c.hosts.some(function (h) { return h.tipo === 'BDSQL'; })) return true;
+      var sd = (c.bruto || {}).bd_sql_data || {};
+      return Number(sd.ocpu) > 0 || Number(sd.ram) > 0;
+    });
+  }
+
+  /* Always On e Log Shipping: o parser lê a flag do host (chave "AlwaysOn" e
+     as tarefas de Log Shipping da linha) e o bloco bd_sql_data guarda a
+     escolha do dimensionamento quando não há host detalhado. */
+  function temAlwaysOn() {
+    return CENARIOS.some(function (c) {
+      if (c.hosts.some(function (h) { return h.alwaysOn; })) return true;
+      return /^(sim|yes|true|1)$/i.test(String(((c.bruto || {}).bd_sql_data || {}).always_on || ''));
+    });
+  }
+  function temLogShipping() {
+    return CENARIOS.some(function (c) {
+      if (c.hosts.some(function (h) { return h.logShipping; })) return true;
+      return /^(sim|yes|true|1)$/i.test(String(((c.bruto || {}).bd_sql_data || {}).log_shipping || ''));
+    });
+  }
+
+  /* FortiGate: algum host traz licença "Fortigate - <bundle> - 1 OCPU". */
+  function temFortigate() {
+    return CENARIOS.some(function (c) {
+      return c.hosts.some(function (h) { return !!h.fortiBundle; });
+    });
+  }
+
+  /* OKE: sinalizado pelo parser em conect.kubernetes (linha SERVICOS ou
+     servicos_data) ou pela presença de worker nodes no inventário. */
+  function temOKE() {
+    return CENARIOS.some(function (c) {
+      return (c.conectividade && c.conectividade.kubernetes) ||
+             c.hosts.some(function (h) { return /(^|-)OKE|K8S|KUBE/i.test(h.nome || ''); });
+    });
+  }
+
+  /* GPU: o shape do host carrega GPU (ex.: VM.GPU.A10.1) ou o sizing
+     contabilizou placas na linha do host. */
+  function temGPU() {
+    return CENARIOS.some(function (c) {
+      return c.hosts.some(function (h) {
+        return /GPU/i.test(h.shape || '') || Number(h.gpu) > 0;
+      });
+    });
+  }
+
+  /* As seções automáticas são uma SUGESTÃO, nunca uma trava: seguem o que o
+     dimensionamento traz, mas continuam disponíveis para marcar à mão — pode
+     haver motivo para apresentar OKE ou GPU num cenário que ainda não os tem.
+     Uma vez que o usuário mexe na caixa, a escolha dele manda e os refreshes
+     seguintes deixam de sobrescrevê-la. */
+  function atualizarSecoesAuto() {
+    var conect = function (k) {
+      return CENARIOS.some(function (c) { return (c.conectividade || {})[k]; });
+    };
+    var disp = { db: temOraclePaaS(), oke: temOKE(), gpu: temGPU(),
+                 drpdb: temContingenciaOracle('refreshPdb', 'refresh_pdb'),
+                 drdg: temContingenciaOracle('dataguard', 'dataguard'),
+                 burst: conect('burstable'), fsdr: conect('fsdr'), crr: conect('crr') || conect('fsdr'),
+                 sql: temSQLServer(), sqlao: temAlwaysOn(), sqlls: temLogShipping(),
+                 forti: temFortigate(),
+                 devops: CENARIOS.some(function (c) { return !!c.devops; }),
+                 mysql: CENARIOS.some(function (c) { return !!c.mysql; }),
+                 postgres: CENARIOS.some(function (c) { return !!c.postgres; }),
+                 baremetal: CENARIOS.some(function (c) {
+                   return c.hosts.some(function (h) { return h.bareMetal; });
+                 }) };
+    $$('[data-auto]').forEach(function (c) {
+      c.disabled = false;
+      if (c.dataset.manual !== '1') c.checked = !!disp[c.dataset.auto];
+    });
+    contarSecoes();
+  }
+  /* Marcação em lote: vale para todas as caixas, inclusive as automáticas —
+     e conta como escolha do usuário, para não ser desfeita no próximo
+     refresh da lista de cenários. */
+  function marcarLote(caixas, marcar) {
+    caixas.forEach(function (c) {
+      c.checked = marcar;
+      if (c.dataset.auto) c.dataset.manual = '1';
+    });
+    contarSecoes();
+  }
+
+  $$('[data-all]').forEach(function (b) {
+    b.onclick = function () {
+      var marcar = b.dataset.all === '1';
+      /* "todas" não liga as seções manuais; "nenhuma" desliga tudo */
+      marcarLote($$('.oci').filter(function (c) {
+        return !(marcar && c.dataset.somenteManual === '1');
+      }), marcar);
+    };
+  });
+
+  /* mesmos atalhos na seção 02 */
+  $$('[data-amball]').forEach(function (b) {
+    b.onclick = function () {
+      var alvo = b.dataset.amb;   /* "*" = todos os blocos da seção */
+      $$('.amb').forEach(function (c) {
+        if (alvo !== '*' && c.dataset.amb !== alvo) return;
+        c.checked = b.dataset.amball === '1';
+        if (c.id === 'c_comp') c.dataset.manual = '1';
+      });
+      contarSecoes();
+    };
+  });
+
+  /* Quantas seções vão para o deck. Todas são selecionáveis: o dimensionamento
+     apenas sugere a marcação inicial. */
+  function contarSecoes() {
+    var todas = $$('.oci'), mar = 0;
+    todas.forEach(function (c) { if (c.checked) mar++; });
+    var el = $('#contSecs');
+    if (el) el.textContent = mar + ' de ' + todas.length + ' seções selecionadas';
+
+    var amb = $$('.amb'), mAmb = 0;
+    amb.forEach(function (c) { if (c.checked) mAmb++; });
+    var elAmb = $('#contAmb');
+    if (elAmb) elAmb.textContent = mAmb + ' de ' + amb.length + ' seções selecionadas';
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('amb')) {
+      if (t.id === 'c_comp') t.dataset.manual = '1';
+      contarSecoes();
+      return;
+    }
+    if (t && t.classList && t.classList.contains('oci')) {
+      /* clique do usuário: a partir daqui esta caixa não é mais reajustada
+         automaticamente ao importar ou remover cenários */
+      if (t.dataset.auto) t.dataset.manual = '1';
+      contarSecoes();
+    }
+  });
+
+  /* Confirmação dentro da página. Devolve uma promise resolvida com true/false
+     para que o chamador leia como leria o confirm() — a diferença é que aqui o
+     retorno é assíncrono, então quem usa precisa de .then().
+
+     Fecha por Cancelar, Esc ou clique no fundo; confirma por Excluir ou Enter.
+     O foco vai para Cancelar: a ação destrutiva não deve ser a que o Enter
+     dispara por acidente. */
+  function confirmar(html) {
+    var mod = $('#modal'), sim = $('#modalSim'), nao = $('#modalNao');
+    $('#modalTx').innerHTML = html;
+    mod.classList.add('on');
+    nao.focus();
+
+    return new Promise(function (resolve) {
+      var fecha = function (r) {
+        mod.classList.remove('on');
+        sim.onclick = nao.onclick = mod.onclick = null;
+        document.removeEventListener('keydown', tecla);
+        resolve(r);
+      };
+      var tecla = function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); fecha(false); }
+        if (e.key === 'Enter' && document.activeElement !== sim) { e.preventDefault(); fecha(false); }
+      };
+      sim.onclick = function () { fecha(true); };
+      nao.onclick = function () { fecha(false); };
+      /* só o fundo fecha; clique dentro da caixa não deve cancelar */
+      mod.onclick = function (e) { if (e.target === mod) fecha(false); };
+      document.addEventListener('keydown', tecla);
+    });
+  }
+
+  /* ---------- apresentações salvas no servidor ----------
+
+     O que é gravado é o JSON bruto de cada cenário (`c.bruto`), não o objeto
+     já parseado: o parser evolui junto com a aplicação, e guardar a saída dele
+     congelaria uma apresentação antiga no formato antigo. Reabrindo, o bruto
+     passa pelo parser atual e ganha as colunas e seções novas.
+
+     Junto vai o `cfg` inteiro — nome do cliente, textos e as seções marcadas —
+     para que reabrir devolva a apresentação como ela foi gerada da última vez. */
+  var SALVAS = [];
+
+  function apiErro(r) {
+    /* 405/501 não vêm da API: significam que quem respondeu foi um servidor de
+       arquivos (o Nginx do container antigo, ou um `python -m http.server`),
+       que serve a página mas recusa o POST. O diagnóstico vai na mensagem
+       porque o código sozinho manda procurar no lugar errado. */
+    if (r.status === 405 || r.status === 501) {
+      return Promise.reject(new Error(
+        'o servidor em uso não tem a API de apresentações (HTTP ' + r.status + '). ' +
+        'A página está sendo servida por um servidor estático — rode "node server.js" ' +
+        'ou, no servidor, refaça o deploy com "./deploy.sh"'));
+    }
+    return r.json().then(function (j) { throw new Error(j.erro || ('HTTP ' + r.status)); },
+                        function () { throw new Error('HTTP ' + r.status); });
+  }
+
+  function listarSalvas() {
+    return fetch('/api/apresentacoes')
+      .then(function (r) { return r.ok ? r.json() : apiErro(r); })
+      .then(function (j) { SALVAS = j.itens || []; renderSalvas(); })
+      .catch(function () {
+        /* Sem servidor (página aberta via file://, ou Nginx antigo ainda no ar)
+           a aplicação segue funcionando como antes — só sem a biblioteca. */
+        SALVAS = [];
+        $('#cardSalvas').style.display = 'none';
+      });
+  }
+
+  function renderSalvas() {
+    $('#qtdSalvas').textContent = SALVAS.length;
+    $('#cardSalvas').style.display = '';
+    if (!SALVAS.length) {
+      $('#listaSalvas').innerHTML = '<div class="empty">Nenhuma apresentação salva ainda.</div>';
+      return;
+    }
+    /* Cada apresentação é um cartão clicável: o alvo é a linha inteira, não um
+       link de texto. "Carregar" diz o que acontece — "abrir" sugeria abrir o
+       deck pronto, e o que o botão faz é trazer os cenários de volta para a
+       edição. Excluir fica discreto e à direita, longe da ação principal. */
+    $('#listaSalvas').innerHTML = SALVAS.map(function (s, i) {
+      var q = s.cenarios + (s.cenarios === 1 ? ' cenário' : ' cenários');
+      var hosts = s.hosts ? ' · ' + s.hosts + (s.hosts === 1 ? ' host' : ' hosts') : '';
+      var d = s.salvoEm ? new Date(s.salvoEm).toLocaleString('pt-BR', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      }) : '';
+      return '<div class="sv" data-carregar="' + i + '" role="button" tabindex="0" ' +
+        'title="Carregar a apresentação de ' + Builder.esc(s.cliente) + '">' +
+        '<div class="sv-ic" aria-hidden="true">&#8629;</div>' +
+        '<div class="sv-tx">' +
+          '<b>' + Builder.esc(s.cliente) + '</b>' +
+          '<span>' + Builder.esc(q + hosts) + (d ? ' &middot; salva em ' + Builder.esc(d) : '') + '</span>' +
+        '</div>' +
+        '<span class="btn cy sm sv-go">Carregar</span>' +
+        '<button type="button" class="sv-x" data-excluir="' + i + '" ' +
+          'title="Excluir esta apresentação" aria-label="Excluir">&times;</button>' +
+      '</div>';
+    }).join('');
+
+    /* O cartão inteiro carrega; o X exclui. Sem o stopPropagation, clicar no X
+       dispararia as duas coisas. */
+    $$('[data-carregar]').forEach(function (b) {
+      var ir = function () { abrirSalva(SALVAS[Number(b.dataset.carregar)]); };
+      b.onclick = ir;
+      b.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); }
+      };
+    });
+
+    $$('[data-excluir]').forEach(function (b) {
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        var s = SALVAS[Number(b.dataset.excluir)];
+        confirmar('Excluir a apresentação de <b>' + Builder.esc(s.cliente) + '</b>?' +
+                  '<span class="warn">Esta ação não pode ser desfeita.</span>')
+          .then(function (ok) {
+            if (!ok) return;
+            return fetch('/api/apresentacao?arquivo=' + encodeURIComponent(s.arquivo), { method: 'DELETE' })
+              .then(function (r) { return r.ok ? r.json() : apiErro(r); })
+              .then(function () { aviso('Apresentação excluída.', 'ok'); return listarSalvas(); })
+              .catch(function (e) { aviso('Não foi possível excluir: ' + Builder.esc(e.message), 'er'); });
+          });
+      };
+    });
+  }
+
+  function abrirSalva(item) {
+    fetch('/api/apresentacao?arquivo=' + encodeURIComponent(item.arquivo))
+      .then(function (r) { return r.ok ? r.json() : apiErro(r); })
+      .then(function (j) {
+        var novos = [], falhas = 0;
+        (j.cenarios || []).forEach(function (c) {
+          try {
+            var p = Parser.parse(c.bruto, { nome: c.nome || 'Cenário', descricao: c.descricao || '' });
+            /* A imagem de arquitetura não vem do dimensionamento: é enviada à
+               parte no passo 1 e guardada como data URI. */
+            if (c.arquitetura) { p.arquitetura = c.arquitetura; p.arqNome = c.arqNome || ''; }
+            if (c.arqTitulo) p.arqTitulo = c.arqTitulo;
+            novos.push(p);
+          } catch (e) { falhas++; }
+        });
+        /* apresentação só institucional é salva sem cenários — isso é válido */
+        if (!novos.length && falhas) throw new Error('nenhum cenário pôde ser lido');
+        CENARIOS = novos;
+        aplicarCfg(j.cfg || {});
+        render();
+
+        var quem = Builder.esc((j.cfg || {}).cliente || item.cliente);
+        /* A apresentação já foi gerada uma vez: refazer o deck e abrir o passo 4
+           entrega o resultado de imediato, em vez de deixar o usuário reclicar
+           por quatro telas para chegar ao mesmo lugar. Os passos anteriores
+           continuam preenchidos, para quem quiser ajustar antes de baixar.
+
+           Sem regravar: o conteúdo acabou de vir do disco e nada mudou. */
+        if (falhas) {
+          aviso('Apresentação de <b>' + quem + '</b> carregada, mas ' + falhas +
+                ' cenário(s) não puderam ser lidos — confira o passo 1.', 'er');
+          return;
+        }
+        if (gerar(true)) {
+          aviso('Apresentação de <b>' + quem + '</b> carregada e pronta para baixar. ' +
+                'Para alterar algo, volte aos passos anteriores e gere de novo.', 'ok');
+        } else {
+          aviso('Apresentação de <b>' + quem + '</b> carregada.', 'ok');
+        }
+      })
+      .catch(function (e) { aviso('Não foi possível abrir: ' + Builder.esc(e.message), 'er'); });
+  }
+
+  /* Repõe na tela o que foi salvo. As caixas de seção recebem `manual` para que
+     o ajuste automático pelo dimensionamento não desfaça a escolha gravada. */
+  function aplicarCfg(cfg) {
+    if (cfg.cliente !== undefined) $('#f_cliente').value = cfg.cliente;
+    if (cfg.data !== undefined) $('#f_data').value = cfg.data;
+    if (cfg.subtitulo !== undefined) $('#f_sub').value = cfg.subtitulo;
+    if (cfg.ambLead !== undefined) $('#f_amb').value = cfg.ambLead;
+
+    var amb = { c_arq: 'incluirArquitetura', c_fluxo: 'incluirFluxo', c_visao: 'incluirVisao',
+                c_inv: 'incluirInventario', c_det: 'incluirDetalhe', c_comp: 'incluirComparativo',
+                c_impl: 'incluirImplantacao' };
+    Object.keys(amb).forEach(function (id) {
+      var el = $('#' + id), v = cfg[amb[id]];
+      if (el && v !== undefined) {
+        el.checked = !!v;
+        if (id === 'c_comp') el.dataset.manual = '1';
+        /* caixa travada (vinha sem cenário): a escolha salva é a que deve
+           voltar ao destravar. Apresentação salva sem cenários grava tudo
+           desmarcado — essa marcação não é guardada. */
+        if (CENARIOS.length) el.dataset.prev = v ? '1' : '0';
+      }
+    });
+
+    if (cfg.secoesOCI) {
+      $$('.oci').forEach(function (c) {
+        c.checked = cfg.secoesOCI.indexOf(c.value) !== -1;
+        if (c.dataset.auto) c.dataset.manual = '1';
+      });
+    }
+    contarSecoes();
+    /* o seletor de cenário recomendado é remontado a partir da lista nova */
+    recSel();
+    if (cfg.recomendado !== undefined) {
+      var sel = $('#f_rec');
+      if (sel) sel.value = String(cfg.recomendado);
+    }
+  }
+
+  /* Salva com o nome do cliente. Chamado ao gerar — o usuário não precisa
+     lembrar de salvar, e reabrir devolve exatamente o que foi gerado. */
+  function salvarApresentacao(cfg) {
+    var corpo = {
+      cfg: cfg,
+      cenarios: CENARIOS.map(function (c) {
+        return { nome: c.nome, descricao: c.descricao, bruto: c.bruto,
+                 arquitetura: c.arquitetura || '', arqNome: c.arqNome || '',
+                 arqTitulo: c.arqTitulo || '' };
+      })
+    };
+    return fetch('/api/apresentacoes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo)
+    })
+      .then(function (r) { return r.ok ? r.json() : apiErro(r); })
+      .then(function (j) { return listarSalvas().then(function () { return j; }); });
+  }
+
+  /* ---------- importação ---------- */
+  var drop = $('#drop'), file = $('#file');
+  drop.onclick = function () { file.click(); };
+  drop.ondragover = function (e) { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = function () { drop.classList.remove('over'); };
+  drop.ondrop = function (e) {
+    e.preventDefault(); drop.classList.remove('over');
+    ler(e.dataTransfer.files);
+  };
+  file.onchange = function () { ler(file.files); file.value = ''; };
+
+  function ler(files) {
+    var arr = [].slice.call(files).filter(function (f) { return /\.json$/i.test(f.name); });
+    if (!arr.length) { aviso('Selecione arquivos <b>.json</b>.', 'er'); return; }
+    /* As leituras são assíncronas e terminam fora de ordem. Cada resultado vai
+       para a sua posição em `lidos`, e só depois os cenários entram na lista —
+       assim a ordem final é a da seleção, não a de conclusão do FileReader. */
+    var pend = arr.length, erros = [], lidos = new Array(arr.length);
+    arr.forEach(function (f, pos) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        try {
+          var j = JSON.parse(fr.result);
+          if (!j.data || !j.data.length) throw new Error('sem a chave "data"');
+          lidos[pos] = Parser.parse(j, { nome: f.name.replace(/\.json$/i, ''), descricao: '' });
+        } catch (err) {
+          erros.push(f.name + ' (' + err.message + ')');
+        }
+        if (--pend === 0) concluir(lidos, erros);
+      };
+      fr.onerror = function () { erros.push(f.name); if (--pend === 0) concluir(lidos, erros); };
+      fr.readAsText(f, 'utf-8');
+    });
+  }
+
+  function concluir(lidos, erros) {
+    lidos.forEach(function (c) { if (c) CENARIOS.push(c); });
+    fim(erros);
+  }
+
+  function fim(erros) {
+    render();
+    if (erros.length) aviso('Não foi possível ler: <b>' + erros.join(', ') + '</b>.', 'er');
+    else aviso('Cenários importados com sucesso.', 'ok');
+  }
+
+  function render() {
+    /* Mudou a lista de cenários: o deck em memória descreve o estado anterior.
+       Descartá-lo evita que o passo 4 continue liberado mostrando uma
+       pré-visualização que não corresponde mais ao que está na tela.
+       Quem gera logo em seguida (o próprio gerar()) repõe o HTML. */
+    HTML = '';
+    atualizarPassos();
+
+    $('#qtd').textContent = CENARIOS.length;
+    if (!CENARIOS.length) {
+      $('#lista').innerHTML = '<div class="empty">Nenhum cenário importado ainda.</div>';
+    } else {
+      $('#lista').innerHTML = CENARIOS.map(function (c, i) {
+        var t = c.totais;
+        var st = function (v, l) { return '<div class="st"><div class="v">' + v + '</div><div class="l">' + l + '</div></div>'; };
+        var amostra = c.hosts.slice(0, 4).map(function (h) {
+          return '<tr><td>' + Builder.esc(h.nome) + '</td><td>' + Builder.esc(h.so) + '</td>' +
+                 '<td>' + Builder.esc(h.shape) + '</td><td>' + Builder.nf(h.ocpu) + ' OCPU</td>' +
+                 '<td>' + Builder.nf(h.ram) + ' GB</td><td>' + Builder.esc(h.grupo.nome) + '</td></tr>';
+        }).join('');
+        return '<div class="cen">' +
+          '<div class="cen-hd"><span class="idx">' + (i + 1) + '</span>' +
+          '<input type="text" value="' + Builder.esc(c.nome) + '" data-n="' + i + '" title="Nome do cenário">' +
+          '<button class="btn gh sm" data-del="' + i + '">Remover</button></div>' +
+          '<div class="cen-bd">' +
+            st(t.hosts, 'Máquinas') + st(Builder.nf(t.ocpu), 'OCPU') +
+            st(Builder.nf(t.ram), 'GB RAM') + st(Builder.nf(t.storage), 'GB storage') +
+            st(c.grupos.length, 'Funções') + st(Builder.nf(t.horas), 'Horas impl.') +
+          '</div>' +
+          '<div class="cen-ft">' +
+          '<input type="text" placeholder="Descrição curta (ex.: VPN + TSPlus)" value="' +
+            Builder.esc(c.descricao) + '" data-d="' + i + '">' +
+          '</div>' +
+          '<div class="cen-arq">' +
+            '<div class="arq-tx">' +
+              '<label>Arquitetura do cenário</label>' +
+              (c.arquitetura
+                ? '<span class="arq-ok">' + Builder.esc(c.arqNome || 'imagem carregada') + '</span>'
+                : '<span class="arq-no">Nenhuma imagem — o cenário será gerado sem o slide de arquitetura</span>') +
+            '</div>' +
+            (c.arquitetura ? '<img class="arq-thumb" src="' + c.arquitetura + '" alt="">' : '') +
+            '<button class="btn gh sm" data-arq="' + i + '">' +
+              (c.arquitetura ? 'Trocar' : 'Enviar PNG/SVG') + '</button>' +
+            (c.arquitetura ? '<button class="btn gh sm" data-arqdel="' + i + '">Remover</button>' : '') +
+            (c.arquitetura
+              ? '<input type="text" class="arq-tit" placeholder="Título do slide (padrão: Arquitetura do ambiente)" value="' +
+                Builder.esc(c.arqTitulo || '') + '" data-at="' + i + '">'
+              : '') +
+          '</div>' +
+          '<div style="padding:0 18px 16px;"><table class="tblmini"><thead><tr>' +
+          '<th>Host</th><th>S.O.</th><th>Shape</th><th>OCPU</th><th>RAM</th><th>Função</th>' +
+          '</tr></thead><tbody>' + amostra +
+          (c.hosts.length > 4 ? '<tr><td colspan="6" style="color:#6B7680;">+ ' +
+            (c.hosts.length - 4) + ' host(s)' + (c.servicos.length ? ' · ' + c.servicos.length + ' serviço(s) avulso(s)' : '') +
+            '</td></tr>' : '') +
+          '</tbody></table></div></div>';
+      }).join('');
+
+      $$('[data-del]').forEach(function (b) {
+        b.onclick = function () { CENARIOS.splice(Number(b.dataset.del), 1); render(); };
+      });
+      $$('[data-n]').forEach(function (inp) {
+        inp.oninput = function () { CENARIOS[Number(inp.dataset.n)].nome = inp.value; recSel(); };
+      });
+      $$('[data-d]').forEach(function (inp) {
+        inp.oninput = function () { CENARIOS[Number(inp.dataset.d)].descricao = inp.value; };
+      });
+      $$('[data-at]').forEach(function (inp) {
+        inp.oninput = function () { CENARIOS[Number(inp.dataset.at)].arqTitulo = inp.value; };
+      });
+      $$('[data-arq]').forEach(function (b) {
+        b.onclick = function () { pedirArquitetura(Number(b.dataset.arq)); };
+      });
+      $$('[data-arqdel]').forEach(function (b) {
+        b.onclick = function () {
+          var c = CENARIOS[Number(b.dataset.arqdel)];
+          c.arquitetura = null; c.arqNome = '';
+          render();
+        };
+      });
+    }
+    /* fora do else: ao remover o último cenário a lista fica vazia e as seções
+       automáticas precisam voltar a ficar desmarcadas e bloqueadas. */
+    atualizarSecoesAuto();
+    recSel();
+  }
+
+  /* ---------- imagem de arquitetura, por cenário ----------
+     Vira data URI para que o HTML exportado continue autocontido. */
+  var LIM_ARQ = 4 * 1024 * 1024;   // 4 MB por imagem
+
+      /* Um SVG sem width/height explícitos é tratado pelo navegador como uma imagem
+        de 300x150. Aqui as dimensões são derivadas do viewBox e a proporção original
+        é preservada, mantendo a nitidez vetorial em qualquer tamanho. */
+  function svgParaDataURI(txt) {
+    try {
+      var doc = new DOMParser().parseFromString(txt, 'image/svg+xml');
+      var svg = doc.documentElement;
+      if (svg && svg.nodeName.toLowerCase() === 'svg' && !doc.querySelector('parsererror')) {
+        var vb = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).filter(Boolean);
+        var w = svg.getAttribute('width'), h = svg.getAttribute('height');
+        if (vb.length === 4) {
+          if (!w || /%/.test(w)) svg.setAttribute('width', vb[2]);
+          if (!h || /%/.test(h)) svg.setAttribute('height', vb[3]);
+        } else if (w && h && !/%/.test(w) && !/%/.test(h)) {
+          svg.setAttribute('viewBox', '0 0 ' + parseFloat(w) + ' ' + parseFloat(h));
+        }
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        txt = new XMLSerializer().serializeToString(svg);
+      }
+    } catch (e) { /* SVG fora do padrão: segue como veio */ }
+    /* unescape(encodeURIComponent(...)) converte UTF-8 para latin1 antes do
+       btoa, que só aceita caracteres de 8 bits — acentos quebrariam sem isso. */
+    return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(txt)));
+  }
+
+  function guardarArq(i, dataURI, nome) {
+    CENARIOS[i].arquitetura = dataURI;
+    CENARIOS[i].arqNome = nome;
+    render();
+    aviso('Arquitetura de <b>' + Builder.esc(CENARIOS[i].nome) + '</b> carregada.', 'ok');
+  }
+
+  function pedirArquitetura(i) {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/png,image/svg+xml,image/jpeg,image/webp';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (!/^image\/(png|svg\+xml|jpeg|webp)$/.test(f.type)) {
+        aviso('Formato não suportado. Envie <b>PNG</b> ou <b>SVG</b>.', 'er'); return;
+      }
+      if (f.size > LIM_ARQ) {
+        aviso('A imagem tem ' + (f.size / 1024 / 1024).toFixed(1) +
+              ' MB. Use um arquivo de até 4 MB para não inflar o HTML final.', 'er');
+        return;
+      }
+      /* SVG é lido como texto para normalização; os demais, como data URI direto. */
+      if (f.type === 'image/svg+xml') {
+        var frs = new FileReader();
+        frs.onload = function () {
+          guardarArq(i, svgParaDataURI(frs.result), f.name);
+        };
+        frs.onerror = function () { aviso('Não foi possível ler a imagem.', 'er'); };
+        frs.readAsText(f, 'utf-8');
+        return;
+      }
+      var fr = new FileReader();
+      fr.onload = function () {
+        /* Abaixo de ~1400px de largura o bitmap é interpolado ao ocupar o slide
+           inteiro e perde nitidez — vale avisar antes da reunião. */
+        var probe = new Image();
+        probe.onload = function () {
+          guardarArq(i, fr.result, f.name);
+          if (probe.naturalWidth < 1400) {
+            aviso('A imagem tem apenas <b>' + probe.naturalWidth + 'px</b> de largura e vai perder ' +
+                  'nitidez ampliada. Prefira <b>SVG</b>, ou exporte o PNG com pelo menos 1600px.', 'in');
+          }
+        };
+        probe.onerror = function () { guardarArq(i, fr.result, f.name); };
+        probe.src = fr.result;
+      };
+      fr.onerror = function () { aviso('Não foi possível ler a imagem.', 'er'); };
+      fr.readAsDataURL(f);
+    };
+    inp.click();
+  }
+
+  function recSel() {
+    var sel = $('#f_rec'), atual = sel.value;
+    sel.innerHTML = '<option value="-1">Nenhum</option>' + CENARIOS.map(function (c, i) {
+      return '<option value="' + i + '">' + Builder.esc(c.nome) + '</option>';
+    }).join('');
+    sel.value = atual;
+    atualizarComparativo();
+  }
+
+  /* ---------- avanço entre passos ---------- */
+  /* data de hoje já preenchida na abertura — o usuário só mexe se for outro dia */
+  $('#f_data').value = new Date().toLocaleDateString('pt-BR');
+
+  $('#b1').onclick = function () {
+    /* sem JSON segue-se mesmo assim: a apresentação sai só com as seções
+       institucionais, sem o bloco do ambiente do cliente */
+    if (!CENARIOS.length) aviso('Nenhum cenário importado: a apresentação terá apenas as seções institucionais.', 'ok');
+    ir(2);
+  };
+  $('#b2').onclick = function () {
+    if (!$('#f_cliente').value.trim()) { aviso('Informe o nome do cliente.', 'er'); return; }
+    ir(3);
+  };
+  $('#b3').onclick = function () { gerar(); };
+  $('#bRe').onclick = function () { gerar(); };
+
+  /* ---------- geração ---------- */
+  function cfgAtual() {
+    return {
+      cliente: $('#f_cliente').value.trim() || 'Cliente',
+      data: $('#f_data').value.trim() || new Date().toLocaleDateString('pt-BR'),
+      subtitulo: $('#f_sub').value.trim(),
+      ambLead: $('#f_amb').value.trim(),
+      recomendado: Number($('#f_rec').value),
+      incluirArquitetura: $('#c_arq').checked,
+      incluirFluxo: $('#c_fluxo').checked,
+      incluirVisao: $('#c_visao').checked,
+      incluirInventario: $('#c_inv').checked,
+      incluirDetalhe: $('#c_det').checked,
+      incluirComparativo: $('#c_comp').checked,
+      incluirImplantacao: $('#c_impl').checked,
+      secoesOCI: $$('.oci').filter(function (c) { return c.checked; }).map(function (c) { return c.value; })
+    };
+  }
+
+  /* `semSalvar` vale para a geração que acontece ao carregar uma apresentação
+     do disco: o conteúdo acabou de vir de lá, e regravá-lo só produziria uma
+     escrita e um horário de "salva em" novos sem nada ter mudado. */
+  function gerar(semSalvar) {
+    if (!TPL) { aviso('Template ainda não carregado.', 'er'); return false; }
+    var cfg = cfgAtual();
+    if (!CENARIOS.length && !cfg.secoesOCI.length) {
+      aviso('Sem cenário importado, marque ao menos uma seção institucional.', 'er');
+      return false;
+    }
+    try {
+      HTML = Builder.build(TPL, CENARIOS, cfg);
+    } catch (e) {
+      aviso('Erro ao gerar a apresentação: ' + e.message, 'er');
+      return false;
+    }
+    var t = CENARIOS.reduce(function (a, c) {
+      a.hosts += c.totais.hosts; a.ocpu += c.totais.ocpu;
+      a.ram += c.totais.ram; a.stor += c.totais.storage; return a;
+    }, { hosts: 0, ocpu: 0, ram: 0, stor: 0 });
+
+    /* Contagem de slides: acompanha o que está marcado no passo 3. As seções
+       de banco já vêm dentro de secoesOCI, por isso não entram em separado. */
+    var comArq = cfg.incluirArquitetura
+      ? CENARIOS.filter(function (c) { return c.arquitetura; }).length : 0;
+    var comFluxo = cfg.incluirFluxo
+      ? CENARIOS.filter(function (c) { return c.hosts.length; }).length : 0;
+    var porCenario = (cfg.incluirVisao ? 1 : 0) + (cfg.incluirInventario ? 1 : 0) +
+                     (cfg.incluirDetalhe ? 1 : 0);
+    /* mesma regra do builder: a seção 02 só existe com ao menos um slide
+       marcado — sem isso nem o divisor dela entra no deck */
+    var ambSlides = CENARIOS.length ? CENARIOS.length * porCenario + comArq + comFluxo +
+                 (cfg.incluirComparativo && CENARIOS.length > 1 ? 1 : 0) +
+                 (cfg.incluirImplantacao ? 1 : 0) : 0;
+    var temAmb = ambSlides > 0;
+    var divisores = (cfg.secoesOCI.length ? 1 : 0) + (temAmb ? 1 : 0);
+    var slides = cfg.secoesOCI.length + divisores + ambSlides + 2;
+
+    $('#resumo').innerHTML =
+      '<div class="cen-bd" style="padding:0;">' +
+      ['<div class="st"><div class="v">' + slides + '</div><div class="l">Slides</div></div>',
+       '<div class="st"><div class="v">' + CENARIOS.length + '</div><div class="l">Cenários</div></div>',
+       '<div class="st"><div class="v">' + t.hosts + '</div><div class="l">Hosts</div></div>',
+       '<div class="st"><div class="v">' + Builder.nf(t.ocpu) + '</div><div class="l">OCPU</div></div>',
+       '<div class="st"><div class="v">' + Math.round(HTML.length / 1024 / 1024 * 10) / 10 +
+         '</div><div class="l">MB do arquivo</div></div>'].join('') +
+      '</div><p class="hint">Cliente: <b>' + Builder.esc(cfg.cliente) + '</b> · ' +
+      cfg.secoesOCI.length + ' seções institucionais da OCI · ' +
+      (temAmb ? comArq + ' de ' + CENARIOS.length + ' cenário(s) com arquitetura.'
+              : (CENARIOS.length
+                  ? 'nenhum slide do ambiente marcado — a seção do ambiente do cliente não foi incluída.'
+                  : 'sem cenário importado — a seção do ambiente do cliente não foi incluída.')) +
+      (temAmb && comArq < CENARIOS.length
+        ? ' <b>Sem imagem, o slide de arquitetura não é gerado</b> — envie no passo 1 se quiser incluí-lo.'
+        : '') + '</p>';
+
+    $('#prev').srcdoc = HTML;
+    ir(4);
+    if (semSalvar) return true;
+
+    aviso('Apresentação gerada.', 'ok');
+
+    /* Salva com o nome do cliente. A geração não depende disso: falhando o
+       gravação, o deck já está pronto na tela e o aviso explica o que houve. */
+    salvarApresentacao(cfg)
+      .then(function (j) {
+        aviso('Apresentação gerada e salva como <b>' + Builder.esc(j.arquivo) + '</b>.', 'ok');
+      })
+      .catch(function (e) {
+        aviso('Apresentação gerada, mas <b>não foi salva</b>: ' + Builder.esc(e.message) +
+              '. O download continua disponível.', 'er');
+      });
+    return true;
+  }
+
+  function nomeArquivo() {
+    var c = $('#f_cliente').value.trim() || 'cliente';
+    return 'apresentacao-escopo-' + Builder.slug(c) + '.html';
+  }
+
+  $('#bDown').onclick = function () {
+    if (!HTML) { aviso('Gere a apresentação primeiro.', 'er'); return; }
+    var b = new Blob([HTML], { type: 'text/html;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = nomeArquivo();
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  };
+  $('#bOpen').onclick = function () {
+    if (!HTML) { aviso('Gere a apresentação primeiro.', 'er'); return; }
+    var w = window.open('', '_blank');
+    w.document.write(HTML); w.document.close();
+  };
+})();
+</script>
+</body>
+</html>

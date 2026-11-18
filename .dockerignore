@@ -1,0 +1,16 @@
+# evita mandar lixo para o contexto de build (deixa a imagem menor e o build mais rápido)
+.git
+.gitignore
+node_modules
+*.log
+
+# artefatos de teste e decks gerados localmente
+_*.html
+*.bat
+
+# o deploy e a documentação não vão para dentro da imagem
+deploy.sh
+README.md
+.dockerignore
+Dockerfile
+docker-compose.yml

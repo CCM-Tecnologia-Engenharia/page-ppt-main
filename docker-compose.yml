@@ -1,0 +1,24 @@
+services:
+  page-ppt:
+    build: .
+    image: page-ppt:latest
+    container_name: page-ppt
+    # 8680 no host -> 8680 no container. Como o acesso é por http://IP:8680,
+    # a porta fica publicada em todas as interfaces (a proteção é o firewall
+    # do OCI, que só libera a rede interna/VPN).
+    ports:
+      - "8680:8680"
+    restart: unless-stopped
+    # Os JSONs e SVGs de cenário ficam fora da imagem: assim você adiciona
+    # novos cenários sem reconstruir o container.
+    #
+    # O volume é GRAVÁVEL (sem `:ro`): é aqui que a aplicação salva as
+    # apresentações geradas, com o nome do cliente, para reabrir depois.
+    # Montado como somente-leitura, gerar a apresentação falharia ao salvar.
+    volumes:
+      - ./cenarios:/app/cenarios
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
