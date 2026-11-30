@@ -50,6 +50,24 @@ os textos da capa, as imagens de arquitetura e quais seções estavam marcadas.
 Os `.ccm.json` convivem com os `.json` de dimensionamento na mesma pasta — o
 sufixo separa o que a aplicação gravou do que é importado à mão.
 
+### Autonomous Recovery Service
+
+O slide **Autonomous Recovery Service** (bloco *Oracle Database*) explica os
+dois níveis do backup gerenciado do Oracle PaaS: o **Autonomous Recovery
+Service** padrão (incrementais + backups periódicos de archive log) e o **Zero
+Data Loss Autonomous Recovery Service** (que envia o redo em tempo real, com
+perda abaixo de 1 segundo). Uma animação em SVG mostra os dois fluxos lado a
+lado e a janela de perda de cada um no momento de uma falha.
+
+O nível do cliente sai da chave de cobrança do host `OraclePAAS`
+(`Oracle Database Zero Data Loss Autonomous Recovery Service` ou
+`Oracle Database Autonomous Recovery Service`). O nível contratado aparece
+destacado e o outro, esmaecido. O quadro *Neste dimensionamento* mostra a memória de
+cálculo: full, incremental e redo × cópias na retenção, compressão, margem e
+total em GB/mês. Sem host detalhado, vale o `oracle_paas_data`
+(`recovery_service_tier`, `total_backup_*`). A seção vem marcada no passo 3
+quando o sizing traz consumo de Recovery Service.
+
 ## Estrutura da apresentação gerada
 
 Capa · Roteiro

@@ -3005,6 +3005,87 @@
         : '<div class="note">O dimensionamento atual não traz banco Oracle PaaS — os recursos de produção serão definidos no levantamento do ambiente de origem.</div>');
   }
 
+  /* Autonomous Recovery Service: o backup gerenciado de cada banco Oracle
+     PaaS. A fonte é o host OraclePAAS da lista `data` (h.ars, lido pelo
+     parser a partir da chave de cobrança). Sem host detalhado, vale o bloco
+     `oracle_paas_data` — banco contratado (OCPU/RAM > 0) e consumo de backup
+     calculado (total_backup_with_margin_gb > 0), já que recovery_service_tier
+     vem preenchido por padrão. */
+  function bancosARS(c) {
+    var hs = c.hosts.filter(function (h) { return h.tipo === 'OraclePAAS' && h.ars; });
+    if (hs.length) return hs.map(function (h) { return { nome: h.nome, a: h.ars }; });
+    var pd = (c.bruto || {}).oracle_paas_data || {};
+    var n = function (k) { return Number(pd[k]) || 0; };
+    if (!(n('ocpu') > 0 || n('ram') > 0 || n('ecpu') > 0) || !(n('total_backup_with_margin_gb') > 0)) return [];
+    var comp = n('total_backup_compressed_gb'), mar = n('safety_margin_5pct_gb');
+    return [{ nome: pd.db_name || 'Banco Oracle', a: {
+      zdl: /zero\s*data\s*loss/i.test(String(pd.recovery_service_tier || '')),
+      gb: n('total_backup_with_margin_gb'), retencao: String(pd.retention_period || ''),
+      full: n('full_backup_gb'), inc: n('incremental_gb'), redo: n('redo_log_gb'),
+      ratio: n('backup_compression_ratio'),
+      totFull: n('total_backup_full_gb'), xFull: n('full_backup_gb') ? Math.round(n('total_backup_full_gb') / n('full_backup_gb')) : 0,
+      totInc: n('total_backup_incremental_gb'), xInc: n('incremental_gb') ? Math.round(n('total_backup_incremental_gb') / n('incremental_gb')) : 0,
+      totRedo: n('total_backup_redo_gb'), xRedo: n('redo_log_gb') ? Math.round(n('total_backup_redo_gb') / n('redo_log_gb')) : 0,
+      comprimido: comp, margem: mar, margemPct: comp ? Math.round(mar / comp * 100) : 0 } }];
+  }
+
+  function temARS(cenarios) {
+    return cenarios.some(function (c) { return bancosARS(c).length > 0; });
+  }
+
+  function secARS(sec, cenarios, cfg) {
+    var amb = 'No ambiente ' + esc((cfg || {}).cliente || 'do cliente') + ', o banco foi dimensionado com o ';
+    var multi = cenarios.length > 1;
+    var gb = function (v) { return nf(v) + ' GB'; };
+    var NOME = { zdl: 'Zero Data Loss Autonomous Recovery Service', std: 'Autonomous Recovery Service' };
+    var temZdl = false, temStd = false, todos = [];
+    var blocos = cenarios.map(function (c) {
+      var bs = bancosARS(c);
+      if (!bs.length) return '';
+      todos = todos.concat(bs);
+      return (multi ? '<div class="ars-cen">' + esc(c.nome) + '</div>' : '') + bs.map(function (b) {
+        var a = b.a;
+        if (a.zdl) temZdl = true; else temStd = true;
+        /* memória de cálculo do consumo: cada parcela só aparece se o sizing a trouxer */
+        var passo = function (rot, det, val, cls) {
+          return '<div class="ars-calc-i' + (cls ? ' ' + cls : '') + '"><span class="r">' + rot + '</span>' +
+            '<span class="v">' + val + '</span>' + (det ? '<span class="d">' + det + '</span>' : '') + '</div>';
+        };
+        var vez = function (base, x) { return base && x ? gb(base) + ' × ' + nf(x) : ''; };
+        var calc = [];
+        if (a.totFull) calc.push(passo('Backups full', vez(a.full, a.xFull), gb(a.totFull)));
+        if (a.totInc) calc.push(passo('Incrementais diários', vez(a.inc, a.xInc), gb(a.totInc)));
+        if (a.totRedo) calc.push(passo('Redo log diário', vez(a.redo, a.xRedo), gb(a.totRedo)));
+        if (a.comprimido) calc.push(passo('Após compressão', a.ratio ? 'taxa ' + nf(a.ratio) + ':1' : '', gb(a.comprimido)));
+        if (a.margem) calc.push(passo('Margem de segurança', a.margemPct ? nf(a.margemPct) + '%' : '', '+ ' + gb(a.margem)));
+        calc.push(passo('Contratado', 'GB/mês', gb(a.gb), 'tot'));
+        return '<div class="ars-db"><div class="ars-db-h"><span class="nm">' + esc(b.nome) + '</span>' +
+          '<span class="ars-tier ' + (a.zdl ? 'zdl' : 'std') + '">' + NOME[a.zdl ? 'zdl' : 'std'] + '</span>' +
+          (a.retencao ? '<span class="ret">Retenção de ' + esc(a.retencao.toLowerCase()) + '</span>' : '') +
+          '</div><div class="ars-calc">' + calc.join('') + '</div></div>';
+      }).join('');
+    }).filter(Boolean);
+
+    var on = function (x) { return x ? ' on' : ''; };
+    var tag = '<span class="ars-tag">Neste dimensionamento</span>';
+    var cli;
+    if (temZdl && temStd) {
+      cli = 'Neste dimensionamento há bancos nos <strong>dois níveis</strong> — o quadro abaixo mostra o de cada um.';
+    } else if (temZdl) {
+      cli = amb + '<strong>Zero Data Loss Autonomous Recovery Service</strong>: além dos backups, o redo segue para o serviço em tempo real, e a perda potencial fica abaixo de 1 segundo.';
+    } else if (temStd) {
+      cli = amb + '<strong>Autonomous Recovery Service</strong>: backups incrementais e de archive log gerenciados pela Oracle. A proteção do redo em tempo real (Zero Data Loss) é a evolução disponível.';
+    } else {
+      cli = 'O dimensionamento atual não traz Recovery Service contratado — o slide apresenta os dois níveis do serviço.';
+    }
+    return sec.replace(/__ARS_STD_ON__/g, on(temStd)).replace(/__ARS_ZDL_ON__/g, on(temZdl))
+      .replace(/__ARS_FOCO__/g, (temStd !== temZdl) ? ' foco' : '')
+      .replace(/__ARS_STD_TAG__/g, temStd ? tag : '').replace(/__ARS_ZDL_TAG__/g, temZdl ? tag : '')
+      .replace('__ARS_CLIENTE__', cli)
+      .replace('__ARS_RESUMO__', blocos.length ? blocos.join('')
+        : '<div class="note">O dimensionamento atual não traz consumo de Recovery Service para o banco Oracle.</div>');
+  }
+
   /* Bare Metal: o quadro "Neste dimensionamento" lista cada servidor com
      shape, OCPU (núcleos físicos), RAM, sistema operacional, disco e as
      licenças que o sizing já contabiliza. */
@@ -3070,7 +3151,7 @@
        ambiente passa a ser a seção principal */
     /* As seções de banco — Oracle e SQL Server — não entram no bloco da OCI:
        cada família ganha o seu próprio grupo na navegação, logo abaixo. */
-    var SEC_FORA_OCI = ['s_dblic', 's_dbhost', 's_dr_pdb', 's_dr_dg', 's_mig_paas',
+    var SEC_FORA_OCI = ['s_dblic', 's_dbhost', 's_dr_pdb', 's_dr_dg', 's_ars', 's_mig_paas',
                         's_sqllic', 's_sqlao', 's_sqlls', 's_mysql', 's_postgres', 's_fortilic',
                         's_baremetal'];
     /* FSDR e Cross Region Replication seguem o dimensionamento quando a lista
@@ -3128,6 +3209,7 @@
       s_dbhost:      ['Hospedagem em provedor de terceiros', 'Provedores terceiros'],
       s_dr_pdb:      ['Refreshable PDB — contingência na Standard Edition', 'DR · Refreshable PDB'],
       s_dr_dg:       ['Data Guard — replicação contínua na Enterprise Edition', 'DR · Data Guard'],
+      s_ars:         ['Autonomous Recovery Service — backup gerenciado do Oracle', 'Recovery Service'],
       s_mig_paas:    ['Migração do banco Oracle — IaaS para PaaS', 'Migração IaaS → PaaS'],
       s_sqllic:      ['SQL Server — licenciamento SPLA', 'Licenciamento SQL'],
       s_sqlao:       ['SQL Server Always On — replicação síncrona com failover', 'SQL · Always On'],
@@ -3184,6 +3266,15 @@
         corpo.push(vars(tpl.sections[id]));
         nav.push({ id: id, titulo: FIXAS[id][0], curto: FIXAS[id][1], grupo: grupoBanco });
       });
+    }
+
+    /* Autonomous Recovery Service: entra quando o banco Oracle PaaS traz o
+       backup no Recovery Service (padrão ou Zero Data Loss) — ou quando o
+       usuário o marca no passo 3. Mesmo bloco de navegação do Oracle. */
+    var querARS = cfg.secoesOCI ? cfg.secoesOCI.indexOf('s_ars') !== -1 : temARS(cenarios);
+    if (querARS && tpl.sections.s_ars) {
+      corpo.push(secARS(vars(tpl.sections.s_ars), cenarios, cfg));
+      nav.push({ id: 's_ars', titulo: FIXAS.s_ars[0], curto: FIXAS.s_ars[1], grupo: 'Oracle Database' });
     }
 
     /* Migração IaaS → PaaS: só entra quando pedida explicitamente no passo 3.

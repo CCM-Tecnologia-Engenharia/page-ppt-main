@@ -243,6 +243,31 @@
     /* Alternativa de contingência na Standard Edition, onde o Data Guard não
        está disponível: o PDB é atualizado por refresh a partir do primário. */
     h.refreshPdb = yes(row['Refresh PDB']);
+    /* Autonomous Recovery Service — backup gerenciado do Base Database. A
+       chave de cobrança (GB/mês) diz o nível contratado: a "Zero Data Loss"
+       inclui a proteção do redo em tempo real; a outra é o serviço padrão.
+       As demais chaves são a memória de cálculo do consumo: full, incremental
+       e redo diários, as cópias que cabem na retenção (o "(3x)" do nome da
+       chave), a compressão e a margem de segurança. */
+    var arsZdl = N(row['Oracle Database Zero Data Loss Autonomous Recovery Service']);
+    var arsStd = N(row['Oracle Database Autonomous Recovery Service']);
+    h.ars = null;
+    if (arsZdl > 0 || arsStd > 0) {
+      var kArs = function (re) { var k = findKey(row, re); return { v: k ? N(row[k]) : 0, k: k || '' }; };
+      var mult = function (k) { return N((k.match(/\((\d+)\s*x\)/i) || [0, 0])[1]); };
+      var aFull = kArs(/^Total Backup Full/i), aInc = kArs(/^Total Backup Incrementa/i),
+          aRedo = kArs(/^Total Backup Redo/i), aMar = kArs(/^Margem de Seguran/i);
+      h.ars = {
+        zdl: arsZdl > 0, gb: arsZdl || arsStd,
+        retencao: S(row['Dias de Retencao Oracle Database Autonomous Recovery Service']),
+        full: N(row['FULL BACKUP (GB)']), inc: N(row['INCREMENTAL DIARIO (GB)']),
+        redo: N(row['REDO LOG DIARIO (GB)']), ratio: N(row['Backup Compression Ratio']),
+        totFull: aFull.v, xFull: mult(aFull.k), totInc: aInc.v, xInc: mult(aInc.k),
+        totRedo: aRedo.v, xRedo: mult(aRedo.k),
+        comprimido: N(row['Total Backup Comprimido (GB)']),
+        margem: aMar.v, margemPct: N((aMar.k.match(/(\d+(?:[.,]\d+)?)\s*%/) || [0, 0])[1])
+      };
+    }
     /* Contingência do SQL Server. São as duas alternativas do sizing: o
        Always On replica em tempo real com failover automático; o Log Shipping
        envia o log em intervalos e restaura no secundário. A linha do host traz

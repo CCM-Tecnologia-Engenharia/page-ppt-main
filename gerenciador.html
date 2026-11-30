@@ -412,6 +412,7 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
     s_dbhost: 'Hospedagem em provedor de terceiros',
     s_dr_pdb: 'DR — Refreshable PDB (Standard Edition)',
     s_dr_dg: 'DR — Data Guard (Enterprise Edition)',
+    s_ars: 'Autonomous Recovery Service — backup do Oracle PaaS',
     s_mig_paas: 'Migração do banco Oracle — IaaS para PaaS',
     s_sqllic: 'SQL Server — licenciamento SPLA',
     s_sqlao: 'SQL Server Always On (replicação síncrona)',
@@ -485,6 +486,9 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
        quando o sizing contrata aquela contingência (Refresh PDB ou Data Guard). */
     s_dr_pdb:   'drpdb',
     s_dr_dg:    'drdg',
+    /* Recovery Service: o banco PaaS traz consumo de backup no ARS (padrão ou
+       Zero Data Loss) — o slide destaca qual dos dois foi dimensionado. */
+    s_ars:      'ars',
     /* Continuidade entre regiões: seguem o que o sizing marca — réplicas
        -STANDBY / FSDR e discos com Cross Region Replication. O FSDR usa a
        replicação dos discos, então havendo FSDR as duas entram. */
@@ -530,7 +534,7 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
       itens: ['s_baremetal'] },
     { id: 'banco', nome: 'Banco de dados Oracle',
       dica: 'marcadas quando houver banco Oracle no dimensionamento',
-      itens: ['s_dblic', 's_dbhost', 's_dr_pdb', 's_dr_dg'] },
+      itens: ['s_dblic', 's_dbhost', 's_dr_pdb', 's_dr_dg', 's_ars'] },
     { id: 'migpaas', nome: 'Migração de banco IaaS para PaaS',
       dica: 'entra apenas se marcada manualmente',
       itens: ['s_mig_paas'] },
@@ -659,6 +663,19 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
     });
   }
 
+  /* Autonomous Recovery Service: o parser lê a chave de cobrança do host PaaS
+     (h.ars); sem host detalhado, vale o oracle_paas_data — banco contratado e
+     consumo de backup calculado, porque recovery_service_tier vem preenchido
+     por padrão. */
+  function temARS() {
+    return CENARIOS.some(function (c) {
+      if (c.hosts.some(function (h) { return h.tipo === 'OraclePAAS' && h.ars; })) return true;
+      var pd = (c.bruto || {}).oracle_paas_data || {};
+      return (Number(pd.ocpu) > 0 || Number(pd.ram) > 0 || Number(pd.ecpu) > 0) &&
+             Number(pd.total_backup_with_margin_gb) > 0;
+    });
+  }
+
   /* SQL Server no dimensionamento. Mesma regra do banco Oracle: o host vem
      como BDSQL na lista `data`, ou apenas dimensionado em `bd_sql_data` — onde
      sql_version/sql_licence vêm preenchidos por padrão mesmo sem banco
@@ -725,6 +742,7 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
     var disp = { db: temOraclePaaS(), oke: temOKE(), gpu: temGPU(),
                  drpdb: temContingenciaOracle('refreshPdb', 'refresh_pdb'),
                  drdg: temContingenciaOracle('dataguard', 'dataguard'),
+                 ars: temARS(),
                  burst: conect('burstable'), fsdr: conect('fsdr'), crr: conect('crr') || conect('fsdr'),
                  sql: temSQLServer(), sqlao: temAlwaysOn(), sqlls: temLogShipping(),
                  forti: temFortigate(),
