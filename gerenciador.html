@@ -18,7 +18,7 @@ body{font-family:var(--font);background:var(--rbg);color:var(--ink);line-height:
  position:fixed;top:0;bottom:0;left:0;z-index:20;height:100vh;overflow:hidden;}
 .side h1{font-size:15px;font-weight:900;letter-spacing:-.01em;padding:24px 22px 4px;}
 .side .side-logo{display:block;padding:24px 22px 0;line-height:0;cursor:pointer;}
-.side .side-logo img{max-height:30px;max-width:170px;width:auto;height:auto;transition:opacity .15s;}
+.side .side-logo img{display:block;height:30px;width:auto;max-width:170px;transition:opacity .15s;}
 .side .side-logo:hover img{opacity:.75;}
 .side .side-logo:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;}
 .side .side-logo + h1{padding-top:14px;}
@@ -129,6 +129,20 @@ h2{font-size:26px;font-weight:900;text-transform:uppercase;letter-spacing:-.01em
 .mod-bd b{color:var(--ink);}
 .mod-bd .warn{display:block;margin-top:10px;font-size:11.5px;color:#A01722;}
 .mod-ft{padding:14px 24px 20px;display:flex;gap:10px;justify-content:flex-end;}
+/* faixa compacta no passo 1: altura fixa, não muda com a quantidade salva */
+.card.sv-bar{display:flex;align-items:center;gap:16px;padding:18px 22px;}
+.sv-bar-ic{width:38px;height:38px;flex-shrink:0;background:var(--soft);color:var(--blue);
+ display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;}
+.sv-bar-tx{flex:1;min-width:0;}
+.sv-bar-tx b{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;text-transform:uppercase;
+ letter-spacing:.06em;color:var(--blue);}
+.sv-bar-tx span{display:block;font-size:12px;color:#6B7680;}
+/* modal da lista — maior que o de confirmação, com rolagem interna */
+.mod-bx.mod-lg{max-width:720px;display:flex;flex-direction:column;max-height:calc(100vh - 40px);}
+.mod-hd-x{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:16px;}
+.mod-busca{padding:14px 24px 0;}
+.mod-lista{padding:14px 24px 22px;overflow-y:auto;}
+#modSalvas{z-index:90;}
 .btn.dg{background:#C0392B;color:#fff;}
 .btn.dg:hover{background:#A01722;}
 
@@ -189,7 +203,7 @@ textarea{resize:vertical;min-height:74px;font-weight:300;line-height:1.5;}
 .pill{display:inline-block;font-size:9.5px;font-weight:700;padding:2px 8px;text-transform:uppercase;
  letter-spacing:.04em;background:#E8EDF7;color:var(--blue);}
 iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
-@media(max-width:900px){body{display:block;}.side{position:static;width:100%;}
+@media(max-width:900px){.card.sv-bar{flex-wrap:wrap;}body{display:block;}.side{position:static;width:100%;}
  .main{margin-left:0;padding:24px 20px 60px;}.grid2,.secs{grid-template-columns:1fr;}}
 </style>
 </head>
@@ -197,7 +211,7 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
 
 <aside class="side">
   <a href="./" class="side-logo" id="sideLogo" title="Recarregar a página" aria-label="Recarregar a página"
-     onclick="location.reload(); return false;"><img alt="CCM Tecnologia" style="display:none;"></a>
+     onclick="location.reload(); return false;"><img src="public/logo-ccm.png" alt="CCM Tecnologia" width="109" height="30"></a>
   <h1>Gerenciador de Apresentações</h1>
   <div class="sub">CCM Tecnologia</div>
   <div class="steps" id="steps">
@@ -218,10 +232,13 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
     <h2>Importar cenários</h2>
     <p class="lead">Carregue um ou mais arquivos JSON de dimensionamento.</p>
 
-    <div class="card" id="cardSalvas">
-      <h3>Apresentações salvas <span id="qtdSalvas" class="pill">0</span></h3>
-      <div id="listaSalvas"><div class="empty">Nenhuma apresentação salva ainda.</div></div>
-      <p class="hint">Para um cliente novo, importe o dimensionamento abaixo.</p>
+    <div class="card sv-bar" id="cardSalvas">
+      <div class="sv-bar-ic" aria-hidden="true">&#8629;</div>
+      <div class="sv-bar-tx">
+        <b>Apresentações salvas <span id="qtdSalvas" class="pill">&hellip;</span></b>
+        <span>Reabra uma apresentação já gerada, ou importe um dimensionamento novo abaixo.</span>
+      </div>
+      <button type="button" class="btn cy sm" id="bSalvas">Ver apresentações</button>
     </div>
 
     <div class="card">
@@ -232,7 +249,7 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
         <span>Aceita múltiplos arquivos .json — um por cenário</span>
       </div>
       <input type="file" id="file" accept=".json,application/json" multiple hidden>
-      <p class="hint">Ao gerar a apresentação, ela é salva automaticamente com o nome do cliente e passa a aparecer na lista acima.</p>
+      <p class="hint">Ao gerar a apresentação, ela é salva automaticamente com o nome do cliente e passa a aparecer em <b>Apresentações salvas</b>.</p>
     </div>
 
     <div class="card">
@@ -364,6 +381,16 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
   </section>
 </main>
 
+<!-- lista de apresentações salvas -->
+<div class="mod" id="modSalvas" role="dialog" aria-modal="true" aria-labelledby="modSalvasTit">
+  <div class="mod-bx mod-lg">
+    <div class="mod-hd mod-hd-x"><span id="modSalvasTit">Apresentações salvas</span>
+      <button type="button" class="sv-x" id="modSalvasX" title="Fechar" aria-label="Fechar">&times;</button></div>
+    <div class="mod-busca"><input type="text" id="buscaSalvas" placeholder="Buscar cliente..." autocomplete="off"></div>
+    <div class="mod-lista" id="listaSalvas"><div class="empty">Nenhuma apresentação salva ainda.</div></div>
+  </div>
+</div>
+
 <!-- confirmação de exclusão; o texto é preenchido ao abrir -->
 <div class="mod" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTit">
   <div class="mod-bx">
@@ -461,12 +488,9 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (j) {
       TPL = j;
-      /* a logo da sidebar vem do próprio template (data URI) */
-      if (j.logo) {
-        var lg = $('#sideLogo img');
-        lg.src = j.logo;
-        lg.style.display = '';
-      }
+      /* A logo da sidebar é um arquivo estático (public/logo-ccm.png) com
+         tamanho fixo no HTML: vir do template.json (1,4 MB) a fazia sumir e
+         empurrar o menu a cada recarga. */
       montarSecoes();
       atualizarComparativo();
       listarSalvas();
@@ -890,18 +914,48 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
       });
   }
 
+  /* ---- modal da lista ----
+     A lista fica num modal para que o passo 1 tenha sempre a mesma altura:
+     antes, os cartões apareciam depois do fetch e empurravam a página. */
+  function abrirModalSalvas() {
+    $('#buscaSalvas').value = '';
+    renderSalvas();
+    $('#modSalvas').classList.add('on');
+    $('#buscaSalvas').focus();
+  }
+  function fecharModalSalvas() { $('#modSalvas').classList.remove('on'); }
+  $('#bSalvas').onclick = abrirModalSalvas;
+  $('#modSalvasX').onclick = fecharModalSalvas;
+  $('#modSalvas').addEventListener('click', function (e) { if (e.target === this) fecharModalSalvas(); });
+  $('#buscaSalvas').addEventListener('input', renderSalvas);
+  document.addEventListener('keydown', function (e) {
+    /* com a confirmação de exclusão aberta por cima, o Esc é dela */
+    if (e.key === 'Escape' && $('#modSalvas').classList.contains('on') &&
+        !$('#modal').classList.contains('on')) fecharModalSalvas();
+  });
+
   function renderSalvas() {
     $('#qtdSalvas').textContent = SALVAS.length;
     $('#cardSalvas').style.display = '';
     if (!SALVAS.length) {
       $('#listaSalvas').innerHTML = '<div class="empty">Nenhuma apresentação salva ainda.</div>';
+      if ($('#modSalvas').classList.contains('on')) fecharModalSalvas();
+      return;
+    }
+    var termo = $('#buscaSalvas').value.trim().toLowerCase();
+    var visiveis = SALVAS.map(function (s, i) { return { s: s, i: i }; }).filter(function (x) {
+      return !termo || String(x.s.cliente || '').toLowerCase().indexOf(termo) !== -1;
+    });
+    if (!visiveis.length) {
+      $('#listaSalvas').innerHTML = '<div class="empty">Nenhuma apresentação encontrada.</div>';
       return;
     }
     /* Cada apresentação é um cartão clicável: o alvo é a linha inteira, não um
        link de texto. "Carregar" diz o que acontece — "abrir" sugeria abrir o
        deck pronto, e o que o botão faz é trazer os cenários de volta para a
        edição. Excluir fica discreto e à direita, longe da ação principal. */
-    $('#listaSalvas').innerHTML = SALVAS.map(function (s, i) {
+    $('#listaSalvas').innerHTML = visiveis.map(function (x) {
+      var s = x.s, i = x.i;
       var q = s.cenarios + (s.cenarios === 1 ? ' cenário' : ' cenários');
       var hosts = s.hosts ? ' · ' + s.hosts + (s.hosts === 1 ? ' host' : ' hosts') : '';
       var d = s.salvoEm ? new Date(s.salvoEm).toLocaleString('pt-BR', {
@@ -923,7 +977,7 @@ iframe{width:100%;height:640px;border:1px solid var(--rline);background:#fff;}
     /* O cartão inteiro carrega; o X exclui. Sem o stopPropagation, clicar no X
        dispararia as duas coisas. */
     $$('[data-carregar]').forEach(function (b) {
-      var ir = function () { abrirSalva(SALVAS[Number(b.dataset.carregar)]); };
+      var ir = function () { fecharModalSalvas(); abrirSalva(SALVAS[Number(b.dataset.carregar)]); };
       b.onclick = ir;
       b.onkeydown = function (e) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); }
