@@ -66,7 +66,7 @@
       test: function (h) { return /(^|-)OKE|K8S|KUBE/i.test(h.nome); } },
     { id: 'app', nome: 'Aplicação e integração', desc: 'Aplicações, integrações, IIS e NFe',
       test: function (h) { return /APL|APP|(^|-)INT|NFE|WEB|SRV/i.test(h.nome); } },
-    { id: 'ad', nome: 'Diretório', desc: 'Active Directory, DNS e GPOs',
+    { id: 'ad', nome: 'Active Directory', desc: 'Active Directory, DNS e GPOs',
       test: function (h) { return h.servidorAD || /(^|-)AD(\d|$|-)/i.test(h.nome); } },
     { id: 'net', nome: 'Rede e segurança', desc: 'Firewall perimetral e conectividade',
       test: function (h) { return /FW|FIREWALL|FORTI|VPN/i.test(h.nome); } },

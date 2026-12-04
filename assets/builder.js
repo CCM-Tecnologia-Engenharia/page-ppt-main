@@ -2489,6 +2489,8 @@
     '.deck-stage>.slide{max-width:1240px;margin:0 auto 44px !important;border-radius:14px;overflow:hidden;',
     '  box-shadow:0 26px 64px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.06);scroll-margin-top:28px;}',
     '.deck-stage>.slide:focus{outline:none;}',
+    /* texto de abertura ocupa a largura toda do slide (o template limita a 760px) */
+    '.lead{max-width:none !important;}',
     /* entrada suave ao rolar; termina sem transform, para o zoom da arquitetura
        (position:fixed) continuar cobrindo a tela */
     '.js-rv .deck-stage>.slide{opacity:0;transform:translateY(28px);',
